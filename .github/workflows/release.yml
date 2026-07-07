@@ -1,0 +1,33 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      - name: Build unsigned app
+        run: xcodebuild -project UnderHang.xcodeproj -scheme UnderHang -configuration Release -derivedDataPath build build CODE_SIGNING_ALLOWED=NO
+
+      - name: Zip app bundle
+        run: ditto -c -k --sequesterRsrc --keepParent build/Build/Products/Release/UnderHang.app UnderHang-macos.zip
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: UnderHang-macos.zip
+          generate_release_notes: true
