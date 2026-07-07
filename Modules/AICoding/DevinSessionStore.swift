@@ -409,4 +409,40 @@ struct DevinDisplayStatus: Equatable {
             reason = statusDetail
         }
     }
+
+    static var working: DevinDisplayStatus {
+        DevinDisplayStatus(bucket: .working, title: "Working", color: .statusWorking, symbol: "sparkles", reason: nil)
+    }
+
+    static var waitingForUser: DevinDisplayStatus {
+        DevinDisplayStatus(bucket: .waitingForUser, title: "Waiting for you", color: .statusWaitingUser, symbol: "person.crop.circle.badge.questionmark", reason: nil)
+    }
+
+    static var waitingForApproval: DevinDisplayStatus {
+        DevinDisplayStatus(bucket: .waitingForApproval, title: "Waiting for approval", color: .statusWaitingApproval, symbol: "exclamationmark.shield.fill", reason: nil)
+    }
+
+    static var finished: DevinDisplayStatus {
+        DevinDisplayStatus(bucket: .finished, title: "Finished", color: .statusFinished, symbol: "checkmark.circle.fill", reason: nil)
+    }
+
+    static var starting: DevinDisplayStatus {
+        DevinDisplayStatus(bucket: .starting, title: "Starting", color: .statusWorking, symbol: "arrow.triangle.2.circlepath", reason: nil)
+    }
+
+    static func suspended(reason: String?) -> DevinDisplayStatus {
+        DevinDisplayStatus(bucket: .suspended, title: "Suspended", color: .statusExpired, symbol: "pause.circle.fill", reason: reason)
+    }
+
+    static func error(reason: String?) -> DevinDisplayStatus {
+        DevinDisplayStatus(bucket: .error, title: "Error", color: .statusWaitingApproval, symbol: "exclamationmark.triangle.fill", reason: reason)
+    }
+
+    private init(bucket: DevinDisplayStatusBucket, title: String, color: Color, symbol: String, reason: String?) {
+        self.bucket = bucket
+        self.title = title
+        self.color = color
+        self.symbol = symbol
+        self.reason = reason
+    }
 }

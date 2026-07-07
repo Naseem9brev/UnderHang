@@ -129,11 +129,11 @@ struct DevinAPIClient {
         method: String,
         path: String,
         queryItems: [URLQueryItem] = [],
-        as responseType: Response.Type = Response.self
+        as _: Response.Type = Response.self
     ) async throws -> Response {
-        guard let apiKey = KeychainStore.loadValue(for: KeychainAccount.apiKey),
-              let orgID = KeychainStore.loadValue(for: KeychainAccount.orgID),
-              !apiKey.isEmpty, !orgID.isEmpty else {
+        let apiKey = KeychainStore.loadValue(for: KeychainAccount.apiKey)
+        let orgID = KeychainStore.loadValue(for: KeychainAccount.orgID)
+        guard !apiKey.isEmpty, !orgID.isEmpty else {
             throw APIError.missingCredentials
         }
 
@@ -163,11 +163,11 @@ struct DevinAPIClient {
         path: String,
         queryItems: [URLQueryItem] = [],
         body: Body,
-        as responseType: Response.Type = Response.self
+        as _: Response.Type = Response.self
     ) async throws -> Response {
-        guard let apiKey = KeychainStore.loadValue(for: KeychainAccount.apiKey),
-              let orgID = KeychainStore.loadValue(for: KeychainAccount.orgID),
-              !apiKey.isEmpty, !orgID.isEmpty else {
+        let apiKey = KeychainStore.loadValue(for: KeychainAccount.apiKey)
+        let orgID = KeychainStore.loadValue(for: KeychainAccount.orgID)
+        guard !apiKey.isEmpty, !orgID.isEmpty else {
             throw APIError.missingCredentials
         }
 
@@ -266,7 +266,7 @@ struct SessionListResult: Decodable {
     private static func decodeString(_ container: KeyedDecodingContainer<DynamicCodingKey>, keys: [String]) -> String? {
         for key in keys {
             guard let codingKey = DynamicCodingKey(stringValue: key), container.contains(codingKey) else { continue }
-            if let value = try? container.decodeIfPresent(String.self, forKey: codingKey) {
+            if let value = try? container.decodeIfPresent(String.self, forKey: codingKey), !value.isEmpty {
                 return value
             }
         }
@@ -277,7 +277,7 @@ struct SessionListResult: Decodable {
         for key in keys {
             guard let codingKey = DynamicCodingKey(stringValue: key), container.contains(codingKey) else { continue }
             if let value = try? container.decodeIfPresent(Bool.self, forKey: codingKey) {
-                return value ?? false
+                return value
             }
         }
         return false
@@ -374,7 +374,7 @@ struct DevinRepositoryRecord: Decodable, Identifiable, Hashable {
     private static func decodeString(_ container: KeyedDecodingContainer<DynamicCodingKey>, keys: [String]) -> String? {
         for key in keys {
             guard let codingKey = DynamicCodingKey(stringValue: key), container.contains(codingKey) else { continue }
-            if let value = try? container.decodeIfPresent(String.self, forKey: codingKey), let value, !value.isEmpty {
+            if let value = try? container.decodeIfPresent(String.self, forKey: codingKey), !value.isEmpty {
                 return value
             }
         }
@@ -405,7 +405,7 @@ struct DevinSessionPullRequest: Decodable, Hashable {
     private static func decodeString(_ container: KeyedDecodingContainer<DynamicCodingKey>, keys: [String]) -> String? {
         for key in keys {
             guard let codingKey = DynamicCodingKey(stringValue: key), container.contains(codingKey) else { continue }
-            if let value = try? container.decodeIfPresent(String.self, forKey: codingKey), let value, !value.isEmpty {
+            if let value = try? container.decodeIfPresent(String.self, forKey: codingKey), !value.isEmpty {
                 return value
             }
         }
@@ -480,7 +480,7 @@ struct DevinSessionRecord: Decodable, Identifiable, Hashable {
     private static func decodeString(_ container: KeyedDecodingContainer<DynamicCodingKey>, keys: [String]) -> String? {
         for key in keys {
             guard let codingKey = DynamicCodingKey(stringValue: key), container.contains(codingKey) else { continue }
-            if let value = try? container.decodeIfPresent(String.self, forKey: codingKey), let value, !value.isEmpty {
+            if let value = try? container.decodeIfPresent(String.self, forKey: codingKey), !value.isEmpty {
                 return value
             }
         }
