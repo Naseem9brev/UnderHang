@@ -5,6 +5,8 @@ import SwiftUI
 final class AppState: ObservableObject {
     static let shared = AppState()
 
+    let nowPlayingService = NowPlayingService.shared
+
     @Published var selectedModule: Module = .media
     @Published var panelMode: PanelMode = .collapsed
 

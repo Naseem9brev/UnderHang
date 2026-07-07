@@ -53,4 +53,17 @@ enum KeychainStore {
         ]
         SecItemDelete(query as CFDictionary)
     }
+
+    static func hasValue(for account: String) -> Bool {
+        !loadValue(for: account).isEmpty
+    }
+
+    static var hasDevinCredentials: Bool {
+        hasValue(for: KeychainAccount.apiKey) && hasValue(for: KeychainAccount.orgID)
+    }
+}
+
+enum KeychainAccount {
+    static let apiKey = "devin-api-key"
+    static let orgID = "devin-org-id"
 }

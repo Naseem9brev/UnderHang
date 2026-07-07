@@ -20,6 +20,8 @@ targets:
       - Modules
       - Settings
       - DesignSystem
+    resources:
+      - Resources/mediaremote-adapter
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.underhang.UnderHang
