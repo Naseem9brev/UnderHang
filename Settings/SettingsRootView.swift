@@ -29,16 +29,16 @@ struct SettingsRootView: View {
         }
         .onChange(of: apiKey) { _, newValue in
             if newValue.isEmpty {
-                KeychainStore.deleteValue(for: SettingsKeychainAccounts.apiKey)
+                KeychainStore.deleteValue(for: KeychainAccount.apiKey)
             } else {
-                KeychainStore.saveValue(newValue, for: SettingsKeychainAccounts.apiKey)
+                KeychainStore.saveValue(newValue, for: KeychainAccount.apiKey)
             }
         }
         .onChange(of: orgID) { _, newValue in
             if newValue.isEmpty {
-                KeychainStore.deleteValue(for: SettingsKeychainAccounts.orgID)
+                KeychainStore.deleteValue(for: KeychainAccount.orgID)
             } else {
-                KeychainStore.saveValue(newValue, for: SettingsKeychainAccounts.orgID)
+                KeychainStore.saveValue(newValue, for: KeychainAccount.orgID)
             }
         }
     }
@@ -80,7 +80,7 @@ struct SettingsRootView: View {
                 ))
                 .textFieldStyle(.roundedBorder)
                 .onSubmit {
-                    KeychainStore.saveValue(apiKey, for: SettingsKeychainAccounts.apiKey)
+                    KeychainStore.saveValue(apiKey, for: KeychainAccount.apiKey)
                 }
 
                 TextField("Org ID", text: Binding(
@@ -91,7 +91,7 @@ struct SettingsRootView: View {
                 ))
                 .textFieldStyle(.roundedBorder)
                 .onSubmit {
-                    KeychainStore.saveValue(orgID, for: SettingsKeychainAccounts.orgID)
+                    KeychainStore.saveValue(orgID, for: KeychainAccount.orgID)
                 }
             }
             .font(Typography.settingsBody)
@@ -101,8 +101,8 @@ struct SettingsRootView: View {
 
     private func loadStoredValues() {
         launchAtLogin = (SMAppService.mainApp.status == .enabled)
-        apiKey = KeychainStore.loadValue(for: SettingsKeychainAccounts.apiKey)
-        orgID = KeychainStore.loadValue(for: SettingsKeychainAccounts.orgID)
+        apiKey = KeychainStore.loadValue(for: KeychainAccount.apiKey)
+        orgID = KeychainStore.loadValue(for: KeychainAccount.orgID)
         appState.normalizeSelectedModule(mediaEnabled: mediaEnabled, aiCodingEnabled: aiCodingEnabled)
     }
 
@@ -117,9 +117,4 @@ struct SettingsRootView: View {
             launchAtLogin = false
         }
     }
-}
-
-private enum SettingsKeychainAccounts {
-    static let apiKey = "devin-api-key"
-    static let orgID = "devin-org-id"
 }
