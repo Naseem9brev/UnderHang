@@ -24,8 +24,13 @@ final class DevinSessionStore: ObservableObject {
 
     init(client: DevinAPIClient = .shared) {
         self.client = client
-        observeAppState()
-        updateActivity()
+        // Defer AppState observation: this store is constructed while
+        // AppState.shared is still initializing, so touching AppState.shared
+        // synchronously here would re-enter its initializer and trap.
+        DispatchQueue.main.async { [weak self] in
+            self?.observeAppState()
+            self?.updateActivity()
+        }
     }
 
     var canCompose: Bool {
