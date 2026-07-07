@@ -33,7 +33,7 @@ final class NotchWindowController {
     static let shared = NotchWindowController()
 
     private let window = NotchWindow()
-    private let hostingController: NSHostingController<NotchRootView>
+    private let hostingController: NSHostingController<AnyView>
     private var screenParametersObserver: NSObjectProtocol?
     private var screenObserver: NSObjectProtocol?
     private var globalMouseMonitor: Any?
@@ -42,8 +42,10 @@ final class NotchWindowController {
     private var lastScreenNumber: Int?
 
     private init() {
-        let rootView = NotchRootView()
-            .environmentObject(AppState.shared)
+        let rootView = AnyView(
+            NotchRootView()
+                .environmentObject(AppState.shared)
+        )
         hostingController = NSHostingController(rootView: rootView)
         window.contentViewController = hostingController
         window.contentView?.wantsLayer = true
@@ -163,15 +165,15 @@ final class NotchWindowController {
             return Metrics.collapsedSyntheticWidth
         }
 
-        let left = screen.auxiliaryTopLeftArea.width
-        let right = screen.auxiliaryTopRightArea.width
+        let left = (screen.auxiliaryTopLeftArea ?? .zero).width
+        let right = (screen.auxiliaryTopRightArea ?? .zero).width
         let occupied = left + right
         let inferred = screen.frame.width - occupied
         return max(Metrics.collapsedSyntheticWidth, inferred)
     }
 
     private func hasPhysicalNotch(on screen: NSScreen) -> Bool {
-        screen.safeAreaInsets.top > 0 || screen.auxiliaryTopLeftArea.width > 0 || screen.auxiliaryTopRightArea.width > 0
+        screen.safeAreaInsets.top > 0 || (screen.auxiliaryTopLeftArea ?? .zero).width > 0 || (screen.auxiliaryTopRightArea ?? .zero).width > 0
     }
 
     private func frameOrigin(for screen: NSScreen, size: CGSize) -> CGPoint {

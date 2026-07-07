@@ -5,7 +5,7 @@ enum KeychainStore {
     private static let service = "ai.underhang.UnderHang"
 
     static func loadValue(for account: String) -> String {
-        var query: [String: Any] = [
+        let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: account,

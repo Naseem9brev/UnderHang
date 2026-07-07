@@ -28,3 +28,19 @@ extension Color {
 
     static let accentFallback = Color.surfaceElevated
 }
+
+extension ShapeStyle where Self == Color {
+    static var notchBlack: Color { Color.notchBlack }
+    static var panelBase: Color { Color.panelBase }
+    static var surfaceElevated: Color { Color.surfaceElevated }
+    static var surfaceElevatedHover: Color { Color.surfaceElevatedHover }
+    static var textPrimary: Color { Color.textPrimary }
+    static var textSecondary: Color { Color.textSecondary }
+    static var textTertiary: Color { Color.textTertiary }
+    static var hairline: Color { Color.hairline }
+    static var statusWorking: Color { Color.statusWorking }
+    static var statusWaitingUser: Color { Color.statusWaitingUser }
+    static var statusWaitingApproval: Color { Color.statusWaitingApproval }
+    static var statusFinished: Color { Color.statusFinished }
+    static var statusExpired: Color { Color.statusExpired }
+}
