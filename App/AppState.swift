@@ -6,6 +6,7 @@ final class AppState: ObservableObject {
     static let shared = AppState()
 
     let nowPlayingService = NowPlayingService.shared
+    let devinSessionStore = DevinSessionStore.shared
 
     @Published var selectedModule: Module = .media
     @Published var panelMode: PanelMode = .collapsed
@@ -61,6 +62,15 @@ final class AppState: ObservableObject {
 
         guard !availableModules.contains(selectedModule), let fallback = availableModules.first else { return }
         selectedModule = fallback
+    }
+
+    var expandedPanelBodyHeight: CGFloat {
+        switch selectedModule {
+        case .media:
+            return Metrics.expandedPanelMinHeight
+        case .aiCoding:
+            return 460
+        }
     }
 }
 

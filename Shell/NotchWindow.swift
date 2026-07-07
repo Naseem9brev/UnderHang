@@ -155,7 +155,7 @@ final class NotchWindowController {
         case .expanded:
             return CGSize(
                 width: Metrics.expandedPanelWidth,
-                height: Metrics.expandedPanelMinHeight + Metrics.switcherButtonSize + Metrics.switcherGapBelowPanel
+                height: AppState.shared.expandedPanelBodyHeight + Metrics.switcherButtonSize + Metrics.switcherGapBelowPanel
             )
         }
     }

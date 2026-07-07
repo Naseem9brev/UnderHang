@@ -3,6 +3,7 @@ import SwiftUI
 struct NotchRootView: View {
     @EnvironmentObject private var appState: AppState
     @ObservedObject private var nowPlayingService = AppState.shared.nowPlayingService
+    @ObservedObject private var devinStore = AppState.shared.devinSessionStore
 
     var body: some View {
         VStack(spacing: Metrics.switcherGapBelowPanel) {
@@ -51,16 +52,14 @@ struct NotchRootView: View {
         case .media:
             if appState.panelMode == .collapsed {
                 MediaCollapsedView(service: nowPlayingService)
-            } else if nowPlayingService.nowPlaying == nil && !KeychainStore.hasDevinCredentials {
-                CombinedEmptyShellView()
             } else {
                 MediaView(service: nowPlayingService)
             }
         case .aiCoding:
             if appState.panelMode == .collapsed {
-                EmptyView()
+                AICodingCollapsedView(store: devinStore)
             } else {
-                AICodingPlaceholderView()
+                AICodingView(store: devinStore)
             }
         }
     }
@@ -85,12 +84,7 @@ struct NotchRootView: View {
     }
 
     private var expandedHeight: CGFloat {
-        switch appState.selectedModule {
-        case .media:
-            return Metrics.expandedPanelMinHeight
-        case .aiCoding:
-            return 220
-        }
+        appState.expandedPanelBodyHeight
     }
 
     private func handleHover(_ hovering: Bool) {

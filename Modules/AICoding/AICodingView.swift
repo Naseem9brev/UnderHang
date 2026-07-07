@@ -1,0 +1,412 @@
+import SwiftUI
+
+struct AICodingView: View {
+    @ObservedObject var store: DevinSessionStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            header
+
+            if store.canCompose {
+                if shouldShowBanner {
+                    bannerCard
+                }
+                ComposerView(store: store)
+            } else {
+                statusCard
+            }
+
+            if store.canCompose {
+                sessionsContent
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+    }
+
+    private var shouldShowBanner: Bool {
+        switch store.loadState {
+        case .rateLimited, .failed(_):
+            return store.statusMessage != nil
+        default:
+            return false
+        }
+    }
+
+    private var bannerCard: some View {
+        HStack(spacing: 8) {
+            Image(systemName: iconName(for: store.loadState))
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(color(for: store.loadState))
+            Text(store.statusMessage ?? "")
+                .font(Typography.snippet)
+                .foregroundStyle(.textSecondary)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(Color.surfaceElevated.opacity(0.72))
+        .clipShape(RoundedRectangle(cornerRadius: Metrics.rowCornerRadius, style: .continuous))
+    }
+
+    private var header: some View {
+        HStack {
+            Text("AI Coding")
+                .font(Typography.moduleTitle)
+                .foregroundStyle(.textPrimary)
+            Spacer(minLength: 0)
+            Menu {
+                filterMenuItems
+            } label: {
+                Text(store.filterButtonTitle())
+                    .font(Typography.snippet)
+                    .foregroundStyle(.textSecondary)
+            }
+            .menuStyle(.borderlessButton)
+        }
+    }
+
+    @ViewBuilder
+    private var statusCard: some View {
+        let message = store.statusMessage ?? "Add your Devin API key & org ID in Settings."
+        VStack(spacing: 8) {
+            Image(systemName: iconName(for: store.loadState))
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(color(for: store.loadState))
+            Text(message)
+                .font(Typography.sessionTitle)
+                .foregroundStyle(.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, minHeight: 120)
+        .padding(.vertical, 16)
+        .background(Color.surfaceElevated.opacity(0.7))
+        .clipShape(RoundedRectangle(cornerRadius: Metrics.panelCornerRadius, style: .continuous))
+    }
+
+    private var sessionsContent: some View {
+        Group {
+            if store.filteredSessions.isEmpty {
+                emptyState
+            } else {
+                ScrollView {
+                    LazyVStack(spacing: 8) {
+                        ForEach(store.filteredSessions) { session in
+                            SessionRowView(store: store, session: session)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+            }
+        }
+    }
+
+    private var emptyState: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "tray")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(.textTertiary)
+            Text(store.statusMessage ?? "No sessions yet. Create one above.")
+                .font(Typography.sessionTitle)
+                .foregroundStyle(.textSecondary)
+                .multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity, minHeight: 160)
+    }
+
+    @ViewBuilder
+    private var filterMenuItems: some View {
+        Button {
+            store.selectedFilter = .all
+        } label: {
+            HStack {
+                Text("All · \(store.totalSessionCount)")
+                Spacer()
+                if case .all = store.selectedFilter {
+                    Image(systemName: "checkmark")
+                }
+            }
+        }
+
+        Divider()
+
+        ForEach(DevinDisplayStatusBucket.allCases.filter { $0 != .all }, id: \.self) { bucket in
+            Button {
+                store.selectedFilter = .status(bucket)
+            } label: {
+                HStack {
+                    Text(bucketTitle(bucket))
+                    Spacer()
+                    Text("\(store.sessionCount(for: bucket))")
+                    if case let .status(active) = store.selectedFilter, active == bucket {
+                        Image(systemName: "checkmark")
+                    }
+                }
+            }
+        }
+
+        if !store.repositoryCounts.isEmpty {
+            Divider()
+            ForEach(store.repositoryCounts.keys.sorted(), id: \.self) { repo in
+                Button {
+                    store.selectedFilter = .repo(repo)
+                } label: {
+                    HStack {
+                        Text(repo)
+                        Spacer()
+                        Text("\(store.sessionCount(for: repo))")
+                        if case let .repo(activeRepo) = store.selectedFilter, activeRepo == repo {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func bucketTitle(_ bucket: DevinDisplayStatusBucket) -> String {
+        switch bucket {
+        case .all:
+            return "All"
+        case .starting:
+            return "Starting"
+        case .working:
+            return "Working"
+        case .waitingForUser:
+            return "Waiting for you"
+        case .waitingForApproval:
+            return "Waiting for approval"
+        case .finished:
+            return "Finished"
+        case .suspended:
+            return "Suspended"
+        case .error:
+            return "Error"
+        }
+    }
+
+    private func iconName(for state: DevinSessionStore.LoadState) -> String {
+        switch state {
+        case .credentialsMissing:
+            return "key"
+        case .credentialsRejected:
+            return "exclamationmark.shield.fill"
+        case .rateLimited:
+            return "clock.badge.exclamationmark"
+        case .empty:
+            return "tray"
+        case .failed(_):
+            return "xmark.octagon.fill"
+        case .idle, .ready:
+            return "person.2"
+        }
+    }
+
+    private func color(for state: DevinSessionStore.LoadState) -> Color {
+        switch state {
+        case .credentialsMissing:
+            return .statusWaitingUser
+        case .credentialsRejected:
+            return .statusWaitingApproval
+        case .rateLimited:
+            return .statusWaitingUser
+        case .empty:
+            return .statusExpired
+        case .failed(_):
+            return .statusWaitingApproval
+        case .idle, .ready:
+            return .statusWorking
+        }
+    }
+}
+
+private struct ComposerView: View {
+    @ObservedObject var store: DevinSessionStore
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                repoField
+                titleField
+            }
+
+            TextEditor(text: $store.composer.prompt)
+                .font(Typography.settingsBody)
+                .frame(height: 72)
+                .padding(8)
+                .background(Color.surfaceElevated)
+                .clipShape(RoundedRectangle(cornerRadius: Metrics.rowCornerRadius, style: .continuous))
+
+            HStack(spacing: 8) {
+                TextField("Tags (comma-separated)", text: $store.composer.tagsText)
+                    .textFieldStyle(.roundedBorder)
+                Spacer(minLength: 0)
+                Button {
+                    Task { await store.create() }
+                } label: {
+                    if store.isCreating {
+                        ProgressView()
+                            .controlSize(.small)
+                            .frame(width: 56, height: 28)
+                    } else {
+                        Text("Send")
+                            .frame(width: 56, height: 28)
+                    }
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(store.isCreating || store.composer.prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+        .padding(12)
+        .background(Color.surfaceElevated.opacity(0.84))
+        .clipShape(RoundedRectangle(cornerRadius: Metrics.panelCornerRadius, style: .continuous))
+    }
+
+    @ViewBuilder
+    private var repoField: some View {
+        if store.repositories.isEmpty {
+            TextField("Repo path", text: $store.composer.repoInput)
+                .textFieldStyle(.roundedBorder)
+        } else {
+            HStack(spacing: 6) {
+                Menu {
+                    Button("Clear") { store.composer.repoInput = "" }
+                    Divider()
+                    ForEach(store.repositories) { repo in
+                        Button(repo.repositoryPath) {
+                            store.composer.repoInput = repo.repositoryPath
+                        }
+                    }
+                } label: {
+                    Label("Repo", systemImage: "folder")
+                }
+                .menuStyle(.borderlessButton)
+
+                TextField("Repo path", text: $store.composer.repoInput)
+                    .textFieldStyle(.roundedBorder)
+            }
+        }
+    }
+
+    private var titleField: some View {
+        TextField("Title", text: $store.composer.title)
+            .textFieldStyle(.roundedBorder)
+    }
+}
+
+private struct SessionRowView: View {
+    @ObservedObject var store: DevinSessionStore
+    let session: DevinSessionRecord
+
+    var body: some View {
+        let displayStatus = store.displayStatus(for: session)
+        HStack(alignment: .top, spacing: 10) {
+            avatar(for: displayStatus)
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(session.title ?? "Untitled session")
+                    .font(Typography.sessionTitle)
+                    .foregroundStyle(.textPrimary)
+                    .lineLimit(1)
+
+                HStack(spacing: 6) {
+                    statusBadge(displayStatus)
+                    if let repo = session.repos.first {
+                        repoChip(repo)
+                    }
+                    if !session.tags.isEmpty {
+                        Text(session.tags.prefix(3).joined(separator: " · "))
+                            .font(Typography.snippet)
+                            .foregroundStyle(.textTertiary)
+                            .lineLimit(1)
+                    }
+                }
+            }
+
+            Spacer(minLength: 0)
+
+            if displayStatus.bucket == .waitingForApproval {
+                approvalButtons
+            }
+        }
+        .padding(.vertical, 8)
+        .padding(.horizontal, 10)
+        .background(Color.surfaceElevated.opacity(0.72))
+        .clipShape(RoundedRectangle(cornerRadius: Metrics.rowCornerRadius, style: .continuous))
+    }
+
+    private func avatar(for status: DevinDisplayStatus) -> some View {
+        ZStack {
+            Circle()
+                .fill(status.color.opacity(0.18))
+            Image(systemName: "cpu")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(status.color)
+        }
+        .frame(width: 28, height: 28)
+    }
+
+    private func statusBadge(_ status: DevinDisplayStatus) -> some View {
+        HStack(spacing: 4) {
+            Image(systemName: status.symbol)
+            Text(status.title)
+        }
+        .font(Typography.status)
+        .foregroundStyle(status.color)
+    }
+
+    private func repoChip(_ repo: String) -> some View {
+        Text(repo)
+            .font(Typography.snippet)
+            .foregroundStyle(.textTertiary)
+            .lineLimit(1)
+            .padding(.horizontal, 6)
+            .padding(.vertical, 2)
+            .background(Color.notchBlack.opacity(0.35))
+            .clipShape(Capsule(style: .continuous))
+    }
+
+    private var approvalButtons: some View {
+        HStack(spacing: 6) {
+            Button("Deny") {
+                Task { await store.deny(session: session) }
+            }
+            .buttonStyle(.bordered)
+
+            Button("Allow") {
+                Task { await store.allow(session: session) }
+            }
+            .buttonStyle(.borderedProminent)
+        }
+    }
+}
+
+struct AICodingCollapsedView: View {
+    @ObservedObject var store: DevinSessionStore
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Circle()
+                .fill(Color.surfaceElevated)
+                .frame(width: 20, height: 20)
+                .overlay(
+                    Image(systemName: "cpu")
+                        .font(.system(size: 9, weight: .semibold))
+                        .foregroundStyle(.textPrimary)
+                )
+
+            VStack(alignment: .leading, spacing: 1) {
+                Text("Devin")
+                    .font(Typography.sessionTitle)
+                    .foregroundStyle(.textPrimary)
+                    .lineLimit(1)
+                Text(store.totalSessionCount == 0 ? "No sessions" : "\(store.totalSessionCount) sessions")
+                    .font(Typography.snippet)
+                    .foregroundStyle(.textTertiary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
