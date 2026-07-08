@@ -47,6 +47,13 @@ final class NotchWindowController {
                 .environmentObject(AppState.shared)
         )
         hostingController = NSHostingController(rootView: rootView)
+        // Prevent the hosting controller from driving the window's size from
+        // SwiftUI's intrinsic content: we size the window manually in
+        // reposition(). Leaving the default (.preferredContentSize) lets the
+        // content push a new size back into the window mid-layout, which
+        // recurses into AppKit's constraint pass and throws
+        // "window has been marked as needing another Update Constraints".
+        hostingController.sizingOptions = []
         window.contentViewController = hostingController
         window.contentView?.wantsLayer = true
         window.contentView?.layer?.backgroundColor = NSColor.clear.cgColor
@@ -135,6 +142,14 @@ final class NotchWindowController {
                 if self.lastScreenNumber != screenNumber {
                     self.lastScreenNumber = screenNumber
                     self.reposition()
+                }
+                // Global monitors only fire for events *outside* our own
+                // windows, so any event here means the pointer is not over the
+                // panel. onHover's mouseExited is unreliable for a passive
+                // non-activating overlay, so drive collapse from here instead.
+                if AppState.shared.panelMode == .expanded,
+                   !self.window.frame.contains(NSEvent.mouseLocation) {
+                    AppState.shared.scheduleCollapse()
                 }
             }
         }
