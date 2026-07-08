@@ -21,7 +21,8 @@ targets:
       - Settings
       - DesignSystem
     resources:
-      - Resources/mediaremote-adapter
+      - path: Resources/mediaremote-adapter
+        type: folder
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.underhang.UnderHang
