@@ -96,6 +96,8 @@ final class NotchWindowController {
     func reposition(animated: Bool = true) {
         guard let screen = activeScreen() else { return }
 
+        AppState.shared.setExpandedPanelTopInset(expandedTopInset(for: screen))
+
         let mode = AppState.shared.panelMode
         let size = frameSize(for: screen, mode: mode)
         let origin = frameOrigin(for: screen, size: size)
@@ -176,7 +178,7 @@ final class NotchWindowController {
         case .expanded:
             return CGSize(
                 width: Metrics.expandedPanelWidth,
-                height: AppState.shared.expandedPanelBodyHeight + Metrics.switcherButtonSize + Metrics.switcherGapBelowPanel
+                height: AppState.shared.expandedPanelTotalHeight + Metrics.switcherButtonSize + Metrics.switcherGapBelowPanel
             )
         }
     }
@@ -195,6 +197,11 @@ final class NotchWindowController {
 
     private func hasPhysicalNotch(on screen: NSScreen) -> Bool {
         screen.safeAreaInsets.top > 0 || (screen.auxiliaryTopLeftArea ?? .zero).width > 0 || (screen.auxiliaryTopRightArea ?? .zero).width > 0
+    }
+
+    private func expandedTopInset(for screen: NSScreen) -> CGFloat {
+        let notchInset = screen.safeAreaInsets.top
+        return hasPhysicalNotch(on: screen) ? notchInset : Metrics.expandedPanelTopInsetFallback
     }
 
     private func frameOrigin(for screen: NSScreen, size: CGSize) -> CGPoint {

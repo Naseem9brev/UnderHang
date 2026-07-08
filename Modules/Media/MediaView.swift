@@ -39,7 +39,6 @@ struct MediaView: View {
                 header(info: info)
                 bodyContent(info: info)
             }
-            .padding(.top, 8)
         }
     }
 

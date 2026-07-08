@@ -9,6 +9,7 @@ enum Metrics {
     static let switcherIconSize: CGFloat = 14
     static let outerPanelPadding: CGFloat = 14
     static let interElementSpacing: CGFloat = 10
+    static let expandedPanelTopInsetFallback: CGFloat = 8
     static let rowVerticalPadding: CGFloat = 8
     static let rowHorizontalPadding: CGFloat = 10
     static let switcherGapBelowPanel: CGFloat = 10

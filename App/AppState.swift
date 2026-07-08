@@ -10,6 +10,7 @@ final class AppState: ObservableObject {
 
     @Published var selectedModule: Module = .media
     @Published var panelMode: PanelMode = .collapsed
+    @Published var expandedPanelTopInset: CGFloat = Metrics.expandedPanelTopInsetFallback
 
     private var collapseWorkItem: DispatchWorkItem?
 
@@ -71,6 +72,16 @@ final class AppState: ObservableObject {
         case .aiCoding:
             return 460
         }
+    }
+
+    var expandedPanelTotalHeight: CGFloat {
+        expandedPanelBodyHeight + expandedPanelTopInset
+    }
+
+    func setExpandedPanelTopInset(_ inset: CGFloat) {
+        let clampedInset = max(Metrics.expandedPanelTopInsetFallback, inset)
+        guard expandedPanelTopInset != clampedInset else { return }
+        expandedPanelTopInset = clampedInset
     }
 }
 
