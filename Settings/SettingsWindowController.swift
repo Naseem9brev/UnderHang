@@ -1,6 +1,6 @@
 import AppKit
-import SwiftUI
 import ServiceManagement
+import SwiftUI
 
 @MainActor
 final class SettingsWindowController: NSWindowController, NSWindowDelegate {
@@ -16,12 +16,14 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
             backing: .buffered,
             defer: false
         )
-        window.center()
         window.title = "Settings"
         window.isReleasedWhenClosed = false
+        window.contentMinSize = CGSize(width: 700, height: 500)
+        window.setContentSize(CGSize(width: Metrics.settingsWindowWidth, height: Metrics.settingsWindowHeight))
         window.contentViewController = hostingController
         super.init(window: window)
         window.delegate = self
+        window.center()
     }
 
     @available(*, unavailable)
