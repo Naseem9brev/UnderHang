@@ -33,7 +33,7 @@ final class NotchWindowController {
     static let shared = NotchWindowController()
 
     private let window = NotchWindow()
-    private let hostingController: NSHostingController<AnyView>
+    private let hostingView: NSHostingView<AnyView>
     private var screenParametersObserver: NSObjectProtocol?
     private var screenObserver: NSObjectProtocol?
     private var globalMouseMonitor: Any?
@@ -46,17 +46,23 @@ final class NotchWindowController {
             NotchRootView()
                 .environmentObject(AppState.shared)
         )
-        hostingController = NSHostingController(rootView: rootView)
-        // Prevent the hosting controller from driving the window's size from
-        // SwiftUI's intrinsic content: we size the window manually in
-        // reposition(). Leaving the default (.preferredContentSize) lets the
-        // content push a new size back into the window mid-layout, which
-        // recurses into AppKit's constraint pass and throws
-        // "window has been marked as needing another Update Constraints".
-        hostingController.sizingOptions = []
-        window.contentViewController = hostingController
-        window.contentView?.wantsLayer = true
-        window.contentView?.layer?.backgroundColor = NSColor.clear.cgColor
+        hostingView = NSHostingView(rootView: rootView)
+        // Host the SwiftUI view inside a plain autoresizing container rather
+        // than binding it to the window (via contentViewController or a
+        // constraint-based contentView). Attaching NSHostingView directly makes
+        // every window resize re-enter the window's Auto Layout constraint
+        // update from inside the display-cycle layout commit, which crashes
+        // with "window has been marked as needing another Update Constraints".
+        // A plain NSView container using autoresizing masks decouples the
+        // window's layout from SwiftUI's, breaking that reentrancy.
+        hostingView.translatesAutoresizingMaskIntoConstraints = true
+        hostingView.autoresizingMask = [.width, .height]
+        let container = NSView()
+        container.wantsLayer = true
+        container.layer?.backgroundColor = NSColor.clear.cgColor
+        hostingView.frame = container.bounds
+        container.addSubview(hostingView)
+        window.contentView = container
         installObservers()
         installGlobalClickMonitor()
         installGlobalMouseMoveMonitor()
