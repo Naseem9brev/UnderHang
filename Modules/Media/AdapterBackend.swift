@@ -51,7 +51,7 @@ final class AdapterBackend: NSObject, NowPlayingBackend {
     }
 
     private var frameworkURL: URL? {
-        bundleDirectoryURL?.appendingPathComponent("MediaRemoteAdapter.framework", isDirectory: true)
+        Bundle.main.privateFrameworksURL?.appendingPathComponent("MediaRemoteAdapter.framework", isDirectory: true)
     }
 
     func start() {

@@ -14,13 +14,14 @@ brew install cmake
 ```
 
 The script clones the pinned upstream commit, builds the framework with CMake,
-and copies these generated artifacts into this folder:
+and copies the generated framework and optional test client into `vendor/` at
+the repo root.
 
-- `MediaRemoteAdapter.framework/`
-- `MediaRemoteAdapterTestClient` when the upstream build produces it
+Those generated artifacts are gitignored. The app embeds the framework from
+`Contents/Frameworks` at build time.
 
-Those generated artifacts are gitignored. The `.pl`, license, and this README
-are the tracked files under version control.
+The `.pl`, license, and this README stay tracked under
+`Resources/mediaremote-adapter/`.
 
 UnderHang invokes the helper through:
 

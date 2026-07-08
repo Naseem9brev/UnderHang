@@ -48,8 +48,8 @@ mouse and click interactions reliably.
 ### macOS 15.4+ MediaRemote helper
 
 macOS 15.4 tightened access to the private MediaRemote path used by the Media
-module. UnderHang vendors the Perl entrypoint and expects you to build and copy
-the framework locally:
+module. UnderHang vendors the Perl entrypoint and expects you to build and
+install the framework locally:
 
 ```sh
 brew install cmake
@@ -57,7 +57,9 @@ brew install cmake
 xcodegen generate
 ```
 
-See `Resources/mediaremote-adapter/README.md` for the helper details.
+This installs `vendor/MediaRemoteAdapter.framework`, which is embedded into
+`Contents/Frameworks` at build time. See
+`Resources/mediaremote-adapter/README.md` for the helper details.
 
 ## Packaging
 
@@ -85,6 +87,7 @@ Implemented in this repo:
 Still needing real-Mac / real-account verification:
 
 - MediaRemote helper behavior on macOS 15.4+
+- vendored framework install path and embed flow
 - Devin v3 list-query serialization
 - Devin Allow/Deny message semantics
 - end-to-end media playback against real apps

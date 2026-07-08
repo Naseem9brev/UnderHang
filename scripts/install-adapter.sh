@@ -7,6 +7,7 @@ REPO_URL="https://github.com/ungive/mediaremote-adapter.git"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 TARGET_DIR="$REPO_ROOT/Resources/mediaremote-adapter"
+VENDOR_DIR="$REPO_ROOT/vendor"
 
 die() {
   echo "error: $*" >&2
@@ -43,19 +44,22 @@ mkdir -p "$WORKTREE/build"
 (cd "$WORKTREE/build" && cmake .. && cmake --build .)
 
 echo "==> Installing vendored adapter into the repository"
-mkdir -p "$TARGET_DIR"
+mkdir -p "$TARGET_DIR" "$VENDOR_DIR"
 cp "$WORKTREE/bin/mediaremote-adapter.pl" "$TARGET_DIR/mediaremote-adapter.pl"
 cp "$WORKTREE/LICENSE" "$TARGET_DIR/LICENSE"
 
 if [[ ! -d "$WORKTREE/build/MediaRemoteAdapter.framework" ]]; then
   die "build/MediaRemoteAdapter.framework was not produced"
 fi
-rm -rf "$TARGET_DIR/MediaRemoteAdapter.framework"
-cp -R "$WORKTREE/build/MediaRemoteAdapter.framework" "$TARGET_DIR/"
+rm -rf "$VENDOR_DIR/MediaRemoteAdapter.framework"
+rm -f "$VENDOR_DIR/MediaRemoteAdapterTestClient"
+rm -rf "$TARGET_DIR/MediaRemoteAdapter.framework" "$TARGET_DIR/MediaRemoteAdapterTestClient"
+cp -R "$WORKTREE/build/MediaRemoteAdapter.framework" "$VENDOR_DIR/"
 
 if [[ -e "$WORKTREE/build/MediaRemoteAdapterTestClient" ]]; then
-  rm -f "$TARGET_DIR/MediaRemoteAdapterTestClient"
-  cp -R "$WORKTREE/build/MediaRemoteAdapterTestClient" "$TARGET_DIR/"
+  cp -R "$WORKTREE/build/MediaRemoteAdapterTestClient" "$VENDOR_DIR/"
 fi
 
 echo "==> Adapter vendoring complete"
+echo "    Framework: $VENDOR_DIR/MediaRemoteAdapter.framework"
+echo "    Test client: $VENDOR_DIR/MediaRemoteAdapterTestClient (if produced)"

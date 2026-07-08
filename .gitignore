@@ -142,5 +142,4 @@ vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
 .vite/
 
-Resources/mediaremote-adapter/MediaRemoteAdapter.framework/
-Resources/mediaremote-adapter/MediaRemoteAdapterTestClient
+vendor/
