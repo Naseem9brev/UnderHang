@@ -129,7 +129,8 @@ struct MediaView: View {
             tint: service.accentColor,
             isPlaying: info.isPlaying
         )
-        .frame(maxWidth: .infinity, height: 16)
+        .frame(maxWidth: .infinity)
+        .frame(height: 16)
         .padding(.vertical, 3)
         .padding(.horizontal, 4)
         .background(
