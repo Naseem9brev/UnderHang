@@ -201,7 +201,7 @@ final class NotchWindowController {
 
     private func expandedTopInset(for screen: NSScreen) -> CGFloat {
         let notchInset = screen.safeAreaInsets.top
-        return hasPhysicalNotch(on: screen) ? notchInset : Metrics.expandedPanelTopInsetFallback
+        return hasPhysicalNotch(on: screen) ? notchInset + Metrics.expandedPanelNotchBuffer : Metrics.expandedPanelTopInsetFallback
     }
 
     private func frameOrigin(for screen: NSScreen, size: CGSize) -> CGPoint {
