@@ -13,6 +13,12 @@ final class AppState: ObservableObject {
     @Published var expandedPanelTopInset: CGFloat = Metrics.expandedPanelTopInsetFallback
 
     private var collapseWorkItem: DispatchWorkItem?
+    private var interactionHoldCount = 0
+    private var isPointerInsidePanel = false
+
+    var isInteractionHeld: Bool {
+        interactionHoldCount > 0
+    }
 
     func expand() {
         cancelPendingCollapse()
@@ -30,13 +36,31 @@ final class AppState: ObservableObject {
         }
     }
 
-    func scheduleCollapse(after delay: TimeInterval = 0.35) {
+    func scheduleCollapse(after delay: TimeInterval = 0.6) {
+        guard !isInteractionHeld else { return }
         cancelPendingCollapse()
         let workItem = DispatchWorkItem { [weak self] in
-            self?.collapse()
+            guard let self, !self.isInteractionHeld else { return }
+            self.collapse()
         }
         collapseWorkItem = workItem
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
+    }
+
+    func beginInteractionHold() {
+        interactionHoldCount += 1
+        cancelPendingCollapse()
+    }
+
+    func endInteractionHold() {
+        interactionHoldCount = max(0, interactionHoldCount - 1)
+        if interactionHoldCount == 0, !isPointerInsidePanel {
+            scheduleCollapse()
+        }
+    }
+
+    func setPointerInsidePanel(_ isInside: Bool) {
+        isPointerInsidePanel = isInside
     }
 
     func cancelPendingCollapse() {

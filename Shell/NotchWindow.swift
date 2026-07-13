@@ -133,7 +133,9 @@ final class NotchWindowController {
             DispatchQueue.main.async {
                 guard let self else { return }
                 let mouseLocation = NSEvent.mouseLocation
-                if self.window.frame.contains(mouseLocation) {
+                let isInsidePanel = self.window.frame.contains(mouseLocation)
+                AppState.shared.setPointerInsidePanel(isInsidePanel)
+                if isInsidePanel || AppState.shared.isInteractionHeld {
                     return
                 }
                 AppState.shared.collapse()
@@ -151,12 +153,15 @@ final class NotchWindowController {
                     self.lastScreenNumber = screenNumber
                     self.reposition()
                 }
+                let isInside = self.window.frame.contains(NSEvent.mouseLocation)
+                AppState.shared.setPointerInsidePanel(isInside)
                 // Global monitors only fire for events *outside* our own
                 // windows, so any event here means the pointer is not over the
                 // panel. onHover's mouseExited is unreliable for a passive
                 // non-activating overlay, so drive collapse from here instead.
                 if AppState.shared.panelMode == .expanded,
-                   !self.window.frame.contains(NSEvent.mouseLocation) {
+                   !isInside,
+                   !AppState.shared.isInteractionHeld {
                     AppState.shared.scheduleCollapse()
                 }
             }
