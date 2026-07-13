@@ -32,6 +32,7 @@ struct NotchRootView: View {
 
             content
                 .padding(Metrics.outerPanelPadding)
+                .padding(.top, appState.panelMode == .expanded ? appState.expandedPanelTopInset : 0)
 
             if appState.panelMode == .expanded {
                 collapseButton
@@ -84,7 +85,7 @@ struct NotchRootView: View {
     }
 
     private var expandedHeight: CGFloat {
-        appState.expandedPanelBodyHeight
+        appState.expandedPanelTotalHeight
     }
 
     private func handleHover(_ hovering: Bool) {

@@ -1,91 +1,99 @@
-<div align="center">
+# UnderHang
 
-# 🌙 UnderHang
+UnderHang is a free, open-source macOS notch utility and a lightweight
+alternative to MacNotch's paid Media and AI Coding modules.
 
-**Your Mac's notch, finally useful.**
-
-*From skipping a track to spinning up Devin agents — all without leaving the notch.*
-
-[![macOS](https://img.shields.io/badge/macOS-14%2B-black?logo=apple)](https://www.apple.com/macos/)
-[![Swift](https://img.shields.io/badge/Swift-5-orange?logo=swift)](https://swift.org)
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-
-</div>
-
----
-
-## What is UnderHang?
-
-UnderHang is a free, open-source macOS notch utility that turns the dead space around your MacBook's notch into a live command center. It's a lightweight alternative to the paid Media and AI Coding modules in MacNotch, with exactly two modules:
+It has exactly two modules:
 
 - **Media** — system-wide Now Playing controls for real media sessions
-- **AI Coding** — a Devin-backed session panel for creating and managing coding sessions
+- **AI Coding** — a Devin-backed session panel for creating and managing sessions
 
-UnderHang is an agent app (`LSUIElement=YES`), so it lives in the menu bar/notch area and never shows a Dock icon.
+UnderHang is an agent app (`LSUIElement=YES`), so it lives in the notch/menu bar
+area and does not show a Dock icon.
 
-## ✨ Features
+## Requirements
 
-- **🎵 Media controls** — Play, pause, and skip any real media session via the system Now Playing APIs, with track info at a glance
-- **🤖 Devin session panel** — Create, monitor, and manage Devin coding sessions without leaving whatever you're working on
-- **🪄 Notch shell & module switcher** — Stays out of the way until you need it, then expands into an interactive panel
-- **🔐 Keychain-backed credentials** — Your Devin API key and org ID are stored in the macOS Keychain and only leave your machine over HTTPS to the Devin sessions API
-- **⚡ Lightweight & native** — Pure Swift, no Electron, no Dock icon
+- macOS 14 or later
+- Xcode 16 or later, or `xcodebuild`
+- XcodeGen
 
-## 🎯 Use Cases
-
-- **Stay in flow** — Change the song mid-coding without touching another window
-- **Delegate and keep moving** — Kick off a Devin session on a bug fix, then check its progress from the notch while you work on something else
-- **Meeting multitasking** — Quietly control audio during calls without alt-tabbing
-- **One-glance status** — See what's playing and what your agents are doing in a single hover
-
-## 🚀 Build and Run
-
-Requires macOS 14+, Xcode 16+ (or `xcodebuild`), and XcodeGen.
+## Build and run from source
 
 ```sh
 brew install xcodegen
-git clone https://github.com/Naseem9brev/UnderHang.git
-cd UnderHang
 xcodegen generate
-open UnderHang.xcodeproj   # then ⌘R to build & run
+open UnderHang.xcodeproj
 ```
 
-Or build from the command line, matching CI:
+Or match CI from the command line:
 
 ```sh
 xcodebuild -project UnderHang.xcodeproj -scheme UnderHang -configuration Debug build CODE_SIGNING_ALLOWED=NO
 ```
 
-## ⚙️ Setup
+## Setup
 
 ### Devin AI Coding
 
-Open UnderHang Settings and enter your **Devin API key** and **Devin org ID**. Both are stored in the macOS Keychain.
+Enter your Devin API key and org ID in UnderHang Settings. They are stored in
+the macOS Keychain and only leave your machine when the app talks to Devin over
+HTTPS.
 
 ### Media permissions
 
-UnderHang uses the system Now Playing APIs to read and control real media sessions. macOS may ask for Accessibility so the notch overlay can track global mouse/click interactions reliably.
+UnderHang uses the system Now Playing APIs to read and control real media
+sessions. macOS may ask for Accessibility so the notch overlay can track global
+mouse and click interactions reliably.
 
 ### macOS 15.4+ MediaRemote helper
 
-macOS 15.4 tightened access to the private MediaRemote path used by the Media module. On those systems, UnderHang expects the vendored `mediaremote-adapter` helper bundle — see `Resources/mediaremote-adapter/README.md`. Until that helper is checked in, Media on 15.4+ falls back to the explicit empty state.
+macOS 15.4 tightened access to the private MediaRemote path used by the Media
+module. UnderHang vendors the Perl entrypoint and expects you to build and
+install the framework locally:
 
-## 📦 Packaging
+```sh
+brew install cmake
+./scripts/install-adapter.sh
+xcodegen generate
+```
 
-Unsigned release builds can be distributed as a zipped `.app` bundle. Gatekeeper may block the app on first launch — either:
+This installs `vendor/MediaRemoteAdapter.framework`, which is embedded into
+`Contents/Frameworks` at build time. See
+`Resources/mediaremote-adapter/README.md` for the helper details.
+
+## Packaging
+
+Unsigned release builds can be distributed as a zipped `.app` bundle.
+
+Gatekeeper may block the app on first launch. Use either:
 
 ```sh
 xattr -dr com.apple.quarantine UnderHang.app
 ```
 
-or right-click the app in Finder and choose **Open** once. Signing and notarization would slot in later in the release workflow.
+or right-click the app in Finder and choose **Open** once.
 
-## 🚧 Status
+Signing and notarization would slot in later in the release workflow.
 
-Implemented: notch shell and module switcher, real Media/Now Playing module, real Devin session module, Keychain-backed credential storage.
+## Status
 
-Still needs verification on a real Mac with a real Devin account: MediaRemote helper on macOS 15.4+, Devin v3 list-query serialization, Allow/Deny message semantics, and end-to-end media playback. See `docs/QA.md` for the full checklist.
+Implemented in this repo:
 
-## 📄 License
+- notch shell and module switcher
+- real Media/Now Playing module
+- real Devin session module
+- Keychain-backed credential storage
 
-MIT — see [LICENSE](LICENSE).
+Still needing real-Mac / real-account verification:
+
+- MediaRemote helper behavior on macOS 15.4+
+- vendored framework install path and embed flow
+- Devin v3 list-query serialization
+- Devin Allow/Deny message semantics
+- end-to-end media playback against real apps
+
+See `docs/QA.md` for the full checklist.
+
+## License
+
+MIT — see `LICENSE`.

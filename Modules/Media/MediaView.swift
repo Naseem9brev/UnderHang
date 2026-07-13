@@ -39,7 +39,6 @@ struct MediaView: View {
                 header(info: info)
                 bodyContent(info: info)
             }
-            .padding(Metrics.outerPanelPadding)
         }
     }
 
@@ -49,17 +48,25 @@ struct MediaView: View {
                 .frame(width: 68, height: 68)
 
             VStack(alignment: .leading, spacing: 4) {
-                Text(info.title)
-                    .font(Typography.moduleTitle)
-                    .foregroundStyle(.textPrimary)
-                    .lineLimit(1)
-
-                if let subtitle = subtitleText(info: info) {
-                    Text(subtitle)
-                        .font(Typography.sessionTitle)
-                        .foregroundStyle(.textSecondary)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(info.title)
+                        .font(Typography.moduleTitle)
+                        .foregroundStyle(.textPrimary)
                         .lineLimit(1)
+
+                    if let subtitle = subtitleText(info: info) {
+                        Text(subtitle)
+                            .font(Typography.sessionTitle)
+                            .foregroundStyle(.textSecondary)
+                            .lineLimit(1)
+                    }
                 }
+                .padding(.vertical, 4)
+                .padding(.horizontal, 6)
+                .background(
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.panelBase.opacity(0.24))
+                )
             }
 
             Spacer(minLength: 0)
@@ -68,6 +75,7 @@ struct MediaView: View {
                 Text(trackCounter)
                     .font(Typography.snippet)
                     .foregroundStyle(.textSecondary)
+                    .padding(.top, 4)
             }
         }
     }
@@ -75,7 +83,8 @@ struct MediaView: View {
     private func bodyContent(info: NowPlayingInfo) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             progressSection(info: info)
-            visualizerSection(info: info)
+            visualizerStrip(info: info)
+            transportRow(info: info)
         }
     }
 
@@ -113,36 +122,31 @@ struct MediaView: View {
         }
     }
 
-    private func visualizerSection(info: NowPlayingInfo) -> some View {
-        ZStack {
-            VisualizerView(
-                style: visualizerStyle == VisualizerStyle.spectrum.rawValue ? .spectrum : .bars,
-                tint: service.accentColor,
-                isPlaying: info.isPlaying
-            )
-            .frame(height: 36)
-
-            HStack(spacing: 18) {
-                transportButton(symbol: "shuffle", action: service.toggleShuffle, isBig: false)
-                transportButton(symbol: "backward.fill", action: service.previous, isBig: false)
-                transportButton(symbol: info.isPlaying ? "pause.fill" : "play.fill", action: service.playPause, isBig: true)
-                transportButton(symbol: "forward.fill", action: service.next, isBig: false)
-                transportButton(symbol: "repeat", action: service.toggleRepeat, isBig: false)
-            }
-        }
-        .frame(height: 48)
+    private func visualizerStrip(info: NowPlayingInfo) -> some View {
+        VisualizerView(
+            style: visualizerStyle == VisualizerStyle.spectrum.rawValue ? .spectrum : .bars,
+            tint: service.accentColor,
+            isPlaying: info.isPlaying
+        )
+        .frame(maxWidth: .infinity)
+        .frame(height: 16)
+        .padding(.vertical, 3)
+        .padding(.horizontal, 4)
+        .background(
+            RoundedRectangle(cornerRadius: Metrics.rowCornerRadius, style: .continuous)
+                .fill(Color.surfaceElevated.opacity(0.24))
+        )
     }
 
-    private func transportButton(symbol: String, action: @escaping () -> Void, isBig: Bool) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: isBig ? 16 : 12, weight: .semibold))
-                .foregroundStyle(.textPrimary)
-                .frame(width: isBig ? 28 : 20, height: isBig ? 28 : 20)
-                .background(isBig ? Color.surfaceElevatedHover : Color.clear)
-                .clipShape(Circle())
+    private func transportRow(info: NowPlayingInfo) -> some View {
+        HStack(spacing: 10) {
+            TransportButton(symbol: "shuffle", isProminent: false, tint: service.accentColor, action: service.toggleShuffle)
+            TransportButton(symbol: "backward.fill", isProminent: false, tint: service.accentColor, action: service.previous)
+            TransportButton(symbol: info.isPlaying ? "pause.fill" : "play.fill", isProminent: true, tint: service.accentColor, action: service.playPause)
+            TransportButton(symbol: "forward.fill", isProminent: false, tint: service.accentColor, action: service.next)
+            TransportButton(symbol: "repeat", isProminent: false, tint: service.accentColor, action: service.toggleRepeat)
         }
-        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, alignment: .center)
     }
 
     @ViewBuilder
@@ -168,14 +172,25 @@ struct MediaView: View {
     private var backgroundGradient: some View {
         LinearGradient(
             colors: [
-                service.accentColor.opacity(0.35),
+                service.accentColor.opacity(0.24),
                 Color.panelBase
             ],
             startPoint: .top,
             endPoint: .bottom
         )
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .overlay(Color.panelBase.opacity(0.35))
+        .overlay(
+            LinearGradient(
+                colors: [
+                    Color.panelBase.opacity(0.30),
+                    Color.panelBase.opacity(0.08),
+                    Color.clear
+                ],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+        )
+        .overlay(Color.panelBase.opacity(0.18))
     }
 
     private func subtitleText(info: NowPlayingInfo) -> String? {
@@ -214,5 +229,40 @@ struct MediaView: View {
                 .foregroundStyle(.textSecondary)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+private struct TransportButton: View {
+    let symbol: String
+    let isProminent: Bool
+    let tint: Color
+    let action: () -> Void
+
+    @State private var isHovering = false
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: isProminent ? 15 : 12, weight: .semibold))
+                .foregroundStyle(isProminent ? .white : .textPrimary)
+                .frame(width: 30, height: 30)
+                .background(backgroundFill)
+                .clipShape(Circle())
+                .overlay(
+                    Circle()
+                        .strokeBorder(Color.white.opacity(isHovering ? 0.14 : 0.08), lineWidth: 1)
+                )
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering in
+            withAnimation(.easeOut(duration: 0.18)) {
+                isHovering = hovering
+            }
+        }
+    }
+
+    private var backgroundFill: some View {
+        Circle()
+            .fill(isProminent ? tint.opacity(isHovering ? 1.0 : 0.92) : (isHovering ? Color.surfaceElevatedHover : Color.surfaceElevated))
     }
 }

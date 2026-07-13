@@ -33,7 +33,7 @@ final class NotchWindowController {
     static let shared = NotchWindowController()
 
     private let window = NotchWindow()
-    private let hostingController: NSHostingController<AnyView>
+    private let hostingView: NSHostingView<AnyView>
     private var screenParametersObserver: NSObjectProtocol?
     private var screenObserver: NSObjectProtocol?
     private var globalMouseMonitor: Any?
@@ -46,10 +46,23 @@ final class NotchWindowController {
             NotchRootView()
                 .environmentObject(AppState.shared)
         )
-        hostingController = NSHostingController(rootView: rootView)
-        window.contentViewController = hostingController
-        window.contentView?.wantsLayer = true
-        window.contentView?.layer?.backgroundColor = NSColor.clear.cgColor
+        hostingView = NSHostingView(rootView: rootView)
+        // Host the SwiftUI view inside a plain autoresizing container rather
+        // than binding it to the window (via contentViewController or a
+        // constraint-based contentView). Attaching NSHostingView directly makes
+        // every window resize re-enter the window's Auto Layout constraint
+        // update from inside the display-cycle layout commit, which crashes
+        // with "window has been marked as needing another Update Constraints".
+        // A plain NSView container using autoresizing masks decouples the
+        // window's layout from SwiftUI's, breaking that reentrancy.
+        hostingView.translatesAutoresizingMaskIntoConstraints = true
+        hostingView.autoresizingMask = [.width, .height]
+        let container = NSView()
+        container.wantsLayer = true
+        container.layer?.backgroundColor = NSColor.clear.cgColor
+        hostingView.frame = container.bounds
+        container.addSubview(hostingView)
+        window.contentView = container
         installObservers()
         installGlobalClickMonitor()
         installGlobalMouseMoveMonitor()
@@ -82,6 +95,8 @@ final class NotchWindowController {
 
     func reposition(animated: Bool = true) {
         guard let screen = activeScreen() else { return }
+
+        AppState.shared.setExpandedPanelTopInset(expandedTopInset(for: screen))
 
         let mode = AppState.shared.panelMode
         let size = frameSize(for: screen, mode: mode)
@@ -136,6 +151,14 @@ final class NotchWindowController {
                     self.lastScreenNumber = screenNumber
                     self.reposition()
                 }
+                // Global monitors only fire for events *outside* our own
+                // windows, so any event here means the pointer is not over the
+                // panel. onHover's mouseExited is unreliable for a passive
+                // non-activating overlay, so drive collapse from here instead.
+                if AppState.shared.panelMode == .expanded,
+                   !self.window.frame.contains(NSEvent.mouseLocation) {
+                    AppState.shared.scheduleCollapse()
+                }
             }
         }
     }
@@ -155,7 +178,7 @@ final class NotchWindowController {
         case .expanded:
             return CGSize(
                 width: Metrics.expandedPanelWidth,
-                height: AppState.shared.expandedPanelBodyHeight + Metrics.switcherButtonSize + Metrics.switcherGapBelowPanel
+                height: AppState.shared.expandedPanelTotalHeight + Metrics.switcherButtonSize + Metrics.switcherGapBelowPanel
             )
         }
     }
@@ -174,6 +197,11 @@ final class NotchWindowController {
 
     private func hasPhysicalNotch(on screen: NSScreen) -> Bool {
         screen.safeAreaInsets.top > 0 || (screen.auxiliaryTopLeftArea ?? .zero).width > 0 || (screen.auxiliaryTopRightArea ?? .zero).width > 0
+    }
+
+    private func expandedTopInset(for screen: NSScreen) -> CGFloat {
+        let notchInset = screen.safeAreaInsets.top
+        return hasPhysicalNotch(on: screen) ? notchInset + Metrics.expandedPanelNotchBuffer : Metrics.expandedPanelTopInsetFallback
     }
 
     private func frameOrigin(for screen: NSScreen, size: CGSize) -> CGPoint {

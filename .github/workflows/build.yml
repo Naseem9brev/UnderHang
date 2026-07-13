@@ -9,6 +9,10 @@ jobs:
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Ensure CMake
+        run: cmake --version || brew install cmake
+      - name: Install mediaremote adapter
+        run: ./scripts/install-adapter.sh
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate project

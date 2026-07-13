@@ -20,8 +20,14 @@ targets:
       - Modules
       - Settings
       - DesignSystem
-    resources:
-      - Resources/mediaremote-adapter
+      - path: Resources/mediaremote-adapter
+        type: folder
+        buildPhase: resources
+    dependencies:
+      - framework: vendor/MediaRemoteAdapter.framework
+        embed: true
+        link: false
+        codeSign: false
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: ai.underhang.UnderHang

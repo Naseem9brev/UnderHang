@@ -51,7 +51,7 @@ final class AdapterBackend: NSObject, NowPlayingBackend {
     }
 
     private var frameworkURL: URL? {
-        bundleDirectoryURL?.appendingPathComponent("MediaRemoteAdapter.framework", isDirectory: true)
+        Bundle.main.privateFrameworksURL?.appendingPathComponent("MediaRemoteAdapter.framework", isDirectory: true)
     }
 
     func start() {
@@ -81,7 +81,7 @@ final class AdapterBackend: NSObject, NowPlayingBackend {
     }
 
     func seek(to time: TimeInterval) {
-        run(command: .seek, arguments: [String(Int(time.rounded()))])
+        run(command: .seek, arguments: [String(Int((time * 1_000_000).rounded()))])
     }
 
     func toggleShuffle() {

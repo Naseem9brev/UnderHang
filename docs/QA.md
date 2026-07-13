@@ -61,9 +61,13 @@ For each source:
 
 ### macOS 15.4+ MediaRemote path
 
-- [ ] Confirm the Media module works on macOS 15.4+ with the vendored `mediaremote-adapter` helper present
+- [ ] Run `brew install cmake`
+- [ ] Run `./scripts/install-adapter.sh`
+- [ ] Run `xcodegen generate`
+- [ ] Confirm `vendor/MediaRemoteAdapter.framework` is created and embedded into `Contents/Frameworks`
+- [ ] Confirm the Media module works on macOS 15.4+ with the vendored helper present
 - [ ] Confirm the helper is referenced from `Resources/mediaremote-adapter/README.md`
-- [ ] Confirm the app falls back to the labeled empty state when the helper is missing
+- [ ] Confirm the app falls back to the labeled empty state if the helper is missing or not built
 
 ## Devin AI Coding module
 
