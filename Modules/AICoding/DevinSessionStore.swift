@@ -146,14 +146,28 @@ final class DevinSessionStore: ObservableObject {
         defer { isCreating = false }
 
         do {
+            let resolvedOrgID = try await client.resolveOrgID()
+            let createAsUserID: String?
+            do {
+                createAsUserID = try await client.resolveCreateAsUserID(orgID: resolvedOrgID)
+            } catch {
+                createAsUserID = nil
+            }
             let request = DevinSessionCreateRequest(
                 prompt: prompt,
                 title: composer.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : composer.title.trimmingCharacters(in: .whitespacesAndNewlines),
                 tags: composer.tags,
-                repos: composer.repos
+                repos: composer.repos,
+                createAsUserID: createAsUserID
             )
-            let resolvedOrgID = try await client.resolveOrgID()
-            _ = try await client.createSession(orgID: resolvedOrgID, request: request)
+            do {
+                _ = try await client.createSession(orgID: resolvedOrgID, request: request)
+            } catch let error as DevinAPIClient.APIError where isCreateAsPermissionError(error) {
+                let message = "This Devin API key cannot create sessions on your behalf. Grant impersonation permission or choose a key with that access."
+                loadState = .failed(message)
+                statusMessage = message
+                return
+            }
             composer.prompt = ""
             composer.title = ""
             composer.tagsText = ""
@@ -269,6 +283,15 @@ final class DevinSessionStore: ObservableObject {
             }
             statusMessage = error.localizedDescription
         }
+    }
+
+    private func isCreateAsPermissionError(_ error: DevinAPIClient.APIError) -> Bool {
+        guard case let .http(statusCode, message) = error, statusCode == 403,
+              let message else {
+            return false
+        }
+        let normalizedMessage = message.lowercased()
+        return normalizedMessage.contains("permission") || normalizedMessage.contains("impersonat")
     }
 
     private func matchesActiveFilter(_ session: DevinSessionRecord) -> Bool {

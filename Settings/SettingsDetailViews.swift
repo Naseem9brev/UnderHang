@@ -113,6 +113,9 @@ struct SettingsMediaSection: View {
 struct SettingsDevinSection: View {
     @Binding var apiKey: String
     @Binding var orgID: String
+    @Binding var createAsUserID: String
+    let orgUsers: [DevinOrgUserRecord]
+    let serviceUserName: String?
     @Binding var connectionState: DevinConnectionState
     let testConnectionAction: () -> Void
     let keychainStatusText: String
@@ -145,6 +148,26 @@ struct SettingsDevinSection: View {
                 Text("Credentials")
             }
 
+            if !orgUsers.isEmpty {
+                GroupBox {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Picker("Create sessions as", selection: $createAsUserID) {
+                            Text("No attribution").tag("")
+                            ForEach(orgUsers) { user in
+                                Text(user.pickerLabel)
+                                    .tag(user.userID)
+                            }
+                        }
+
+                        Text("Sessions you start will appear in this user's Devin dashboard.")
+                            .font(Typography.snippet)
+                            .foregroundStyle(.textSecondary)
+                    }
+                } label: {
+                    Text("Session attribution")
+                }
+            }
+
             GroupBox {
                 VStack(alignment: .leading, spacing: 12) {
                     HStack(spacing: 12) {
@@ -170,6 +193,12 @@ struct SettingsDevinSection: View {
                     Text(keychainStatusText)
                         .font(Typography.snippet)
                         .foregroundStyle(.textSecondary)
+
+                    if let serviceUserName, !serviceUserName.isEmpty {
+                        Text("Connected as service user \(serviceUserName).")
+                            .font(Typography.snippet)
+                            .foregroundStyle(.textSecondary)
+                    }
                 }
             } label: {
                 Text("Connection")

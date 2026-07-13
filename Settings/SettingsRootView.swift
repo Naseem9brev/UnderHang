@@ -8,9 +8,12 @@ struct SettingsRootView: View {
     @AppStorage(AppPreferenceKeys.aiCodingEnabled) private var aiCodingEnabled = true
     @AppStorage(AppPreferenceKeys.hoverRevealTransportEnabled) private var hoverRevealTransportEnabled = true
     @AppStorage(AppPreferenceKeys.visualizerStyle) private var visualizerStyle = VisualizerStyle.bars.rawValue
+    @AppStorage(AppPreferenceKeys.devinCreateAsUserID) private var createAsUserID = ""
 
     @State private var apiKey = ""
     @State private var orgID = ""
+    @State private var orgUsers: [DevinOrgUserRecord] = []
+    @State private var serviceUserName: String?
     @State private var selectedSection: SettingsSection = .general
     @State private var connectionState: DevinConnectionState = .idle
 
@@ -78,6 +81,9 @@ struct SettingsRootView: View {
             SettingsDevinSection(
                 apiKey: $apiKey,
                 orgID: $orgID,
+                createAsUserID: $createAsUserID,
+                orgUsers: orgUsers,
+                serviceUserName: serviceUserName,
                 connectionState: $connectionState,
                 testConnectionAction: testDevinConnection,
                 keychainStatusText: connectionKeychainHelpText,
@@ -150,7 +156,16 @@ struct SettingsRootView: View {
                     persistDevinCredentials(apiKey: apiKey, orgID: resolvedOrgID)
                 }
                 _ = try await DevinAPIClient.shared.listSessions(orgID: resolvedOrgID)
+                let selfResponse = try? await DevinAPIClient.shared.fetchSelf()
+                let users = (try? await DevinAPIClient.shared.listOrgUsers(orgID: resolvedOrgID)) ?? []
+                let resolvedCreateAsUserID = (try? await DevinAPIClient.shared.resolveCreateAsUserID(
+                    orgID: resolvedOrgID,
+                    users: users
+                )) ?? ""
                 await MainActor.run {
+                    orgUsers = users
+                    serviceUserName = selfResponse?.serviceUserName
+                    createAsUserID = resolvedCreateAsUserID
                     connectionState = .connected
                 }
             } catch let error as DevinAPIClient.APIError {
