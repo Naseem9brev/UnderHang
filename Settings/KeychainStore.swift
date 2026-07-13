@@ -61,6 +61,10 @@ enum KeychainStore {
     static var hasDevinCredentials: Bool {
         hasValue(for: KeychainAccount.apiKey) && hasValue(for: KeychainAccount.orgID)
     }
+
+    static var hasDevinAPIKey: Bool {
+        hasValue(for: KeychainAccount.apiKey)
+    }
 }
 
 enum KeychainAccount {

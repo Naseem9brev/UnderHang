@@ -67,7 +67,7 @@ struct AICodingView: View {
 
     @ViewBuilder
     private var statusCard: some View {
-        let message = store.statusMessage ?? "Add your Devin API key & org ID in Settings."
+        let message = store.statusMessage ?? "Add your Devin API key in Settings."
         VStack(spacing: 8) {
             Image(systemName: iconName(for: store.loadState))
                 .font(.system(size: 18, weight: .semibold))

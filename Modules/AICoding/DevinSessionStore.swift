@@ -34,7 +34,7 @@ final class DevinSessionStore: ObservableObject {
     }
 
     var canCompose: Bool {
-        KeychainStore.hasDevinCredentials && loadState != .credentialsRejected
+        KeychainStore.hasDevinAPIKey && loadState != .credentialsRejected
     }
 
     var filteredSessions: [DevinSessionRecord] {
@@ -81,11 +81,11 @@ final class DevinSessionStore: ObservableObject {
 
     func refreshIfNeeded() async {
         guard shouldPoll else {
-            if !KeychainStore.hasDevinCredentials {
+            if !KeychainStore.hasDevinAPIKey {
                 sessions = []
                 repositories = []
                 loadState = .credentialsMissing
-                statusMessage = "Add your Devin API key & org ID in Settings."
+                statusMessage = "Add your Devin API key in Settings."
             }
             return
         }
@@ -97,25 +97,26 @@ final class DevinSessionStore: ObservableObject {
         isRefreshing = true
         defer { isRefreshing = false }
 
-        guard KeychainStore.hasDevinCredentials else {
+        guard KeychainStore.hasDevinAPIKey else {
             sessions = []
             repositories = []
             loadState = .credentialsMissing
-            statusMessage = "Add your Devin API key & org ID in Settings."
+            statusMessage = "Add your Devin API key in Settings."
             return
         }
 
         do {
+            let resolvedOrgID = try await client.resolveOrgID()
             if !didLoadRepositories {
                 do {
-                    repositories = try await client.listRepositories(orgID: self.orgID)
+                    repositories = try await client.listRepositories(orgID: resolvedOrgID)
                     didLoadRepositories = true
                 } catch {
                     repositories = []
                 }
             }
 
-            let response = try await client.listSessions(orgID: self.orgID, after: nil)
+            let response = try await client.listSessions(orgID: resolvedOrgID, after: nil)
             sessions = response.items
             if sessions.isEmpty {
                 loadState = .empty
@@ -151,7 +152,8 @@ final class DevinSessionStore: ObservableObject {
                 tags: composer.tags,
                 repos: composer.repos
             )
-            _ = try await client.createSession(orgID: orgID, request: request)
+            let resolvedOrgID = try await client.resolveOrgID()
+            _ = try await client.createSession(orgID: resolvedOrgID, request: request)
             composer.prompt = ""
             composer.title = ""
             composer.tagsText = ""
@@ -186,10 +188,6 @@ final class DevinSessionStore: ObservableObject {
 
     func sessionCount(for repo: String) -> Int {
         repositoryCounts[repo] ?? 0
-    }
-
-    private var orgID: String {
-        KeychainStore.loadValue(for: KeychainAccount.orgID)
     }
 
     private var shouldPoll: Bool {
@@ -230,7 +228,7 @@ final class DevinSessionStore: ObservableObject {
             repositories = []
             didLoadRepositories = false
             loadState = .credentialsMissing
-            statusMessage = "Add your Devin API key & org ID in Settings."
+            statusMessage = "Add your Devin API key in Settings."
         case let .http(statusCode, _):
             switch statusCode {
             case 401, 403:
@@ -260,7 +258,8 @@ final class DevinSessionStore: ObservableObject {
         approvalOverrides[session.sessionID] = optimisticStatus
 
         do {
-            try await client.sendMessage(orgID: orgID, sessionID: session.sessionID, message: message)
+            let resolvedOrgID = try await client.resolveOrgID()
+            try await client.sendMessage(orgID: resolvedOrgID, sessionID: session.sessionID, message: message)
             await refresh()
         } catch {
             if let original {

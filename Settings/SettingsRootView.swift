@@ -96,10 +96,13 @@ struct SettingsRootView: View {
     }
 
     private var connectionKeychainHelpText: String {
-        if apiKey.isEmpty || orgID.isEmpty {
-            return "Enter a Devin API key and org ID before testing the connection."
+        if apiKey.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Enter a Devin API key before testing the connection."
         }
-        return "This saves both values to the macOS Keychain and then performs a real API request."
+        if orgID.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Org ID is optional — Test connection will discover it from Devin."
+        }
+        return "This saves your credentials to the macOS Keychain and performs a real API request."
     }
 
     private func loadStoredValues() {
@@ -138,11 +141,15 @@ struct SettingsRootView: View {
     private func testDevinConnection() {
         persistDevinCredentials(apiKey: apiKey, orgID: orgID)
         connectionState = .testing
-        let trimmedOrgID = orgID.trimmingCharacters(in: .whitespacesAndNewlines)
 
         Task {
             do {
-                _ = try await DevinAPIClient.shared.listSessions(orgID: trimmedOrgID)
+                let resolvedOrgID = try await DevinAPIClient.shared.resolveOrgID()
+                await MainActor.run {
+                    orgID = resolvedOrgID
+                    persistDevinCredentials(apiKey: apiKey, orgID: resolvedOrgID)
+                }
+                _ = try await DevinAPIClient.shared.listSessions(orgID: resolvedOrgID)
                 await MainActor.run {
                     connectionState = .connected
                 }
@@ -161,7 +168,7 @@ struct SettingsRootView: View {
     private func connectionErrorMessage(for error: DevinAPIClient.APIError) -> String {
         switch error {
         case .missingCredentials:
-            return "Add your Devin API key and org ID first."
+            return "Add your Devin API key first."
         case let .http(statusCode, _):
             if statusCode == 401 || statusCode == 403 {
                 return "Key or org ID rejected"

@@ -37,6 +37,30 @@ struct DevinAPIClient {
         decoder.dateDecodingStrategy = .secondsSince1970
     }
 
+    func fetchSelf() async throws -> DevinSelfResponse {
+        try await request(
+            method: "GET",
+            path: "/v3/self",
+            as: DevinSelfResponse.self
+        )
+    }
+
+    func resolveOrgID() async throws -> String {
+        let storedOrgID = KeychainStore.loadValue(for: KeychainAccount.orgID)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !storedOrgID.isEmpty {
+            return storedOrgID
+        }
+
+        let discoveredOrgID = (try await fetchSelf()).orgID
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !discoveredOrgID.isEmpty else {
+            throw APIError.invalidResponse
+        }
+        KeychainStore.saveValue(discoveredOrgID, for: KeychainAccount.orgID)
+        return discoveredOrgID
+    }
+
     func createSession(orgID: String, request payload: DevinSessionCreateRequest) async throws -> DevinSessionRecord {
         try await request(
             method: "POST",
@@ -132,8 +156,7 @@ struct DevinAPIClient {
         as _: Response.Type = Response.self
     ) async throws -> Response {
         let apiKey = KeychainStore.loadValue(for: KeychainAccount.apiKey)
-        let orgID = KeychainStore.loadValue(for: KeychainAccount.orgID)
-        guard !apiKey.isEmpty, !orgID.isEmpty else {
+        guard !apiKey.isEmpty else {
             throw APIError.missingCredentials
         }
 
@@ -166,8 +189,7 @@ struct DevinAPIClient {
         as _: Response.Type = Response.self
     ) async throws -> Response {
         let apiKey = KeychainStore.loadValue(for: KeychainAccount.apiKey)
-        let orgID = KeychainStore.loadValue(for: KeychainAccount.orgID)
-        guard !apiKey.isEmpty, !orgID.isEmpty else {
+        guard !apiKey.isEmpty else {
             throw APIError.missingCredentials
         }
 
@@ -211,6 +233,20 @@ struct DevinAPIClient {
     private static func bodyString(from data: Data) -> String? {
         guard !data.isEmpty else { return nil }
         return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
+
+struct DevinSelfResponse: Decodable {
+    let principalType: String?
+    let serviceUserID: String?
+    let serviceUserName: String?
+    let orgID: String
+
+    enum CodingKeys: String, CodingKey {
+        case principalType = "principal_type"
+        case serviceUserID = "service_user_id"
+        case serviceUserName = "service_user_name"
+        case orgID = "org_id"
     }
 }
 

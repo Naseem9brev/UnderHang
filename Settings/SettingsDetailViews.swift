@@ -125,13 +125,17 @@ struct SettingsDevinSection: View {
                     SecureField("API key", text: $apiKey)
                         .textFieldStyle(.roundedBorder)
 
-                    TextField("Org ID", text: $orgID)
+                    TextField("Org ID (optional)", text: $orgID)
                         .textFieldStyle(.roundedBorder)
 
                     if let apiKeyHelpURL {
                         Link("Where do I get a key?", destination: apiKeyHelpURL)
                             .font(Typography.snippet)
                     }
+
+                    Text("Leave Org ID blank to discover it automatically from the API key. You can also enter one manually to override discovery.")
+                        .font(Typography.snippet)
+                        .foregroundStyle(.textSecondary)
 
                     Text("Keys are stored in the macOS Keychain and never leave your machine except when UnderHang talks to Devin.")
                         .font(Typography.snippet)
