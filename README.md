@@ -1,15 +1,21 @@
 # UnderHang
 
-UnderHang is a free, open-source macOS notch utility and a lightweight
-alternative to MacNotch's paid Media and AI Coding modules.
+**Your Mac's notch, finally living its best life.** ⚡️
 
-It has exactly two modules:
+UnderHang is a free, open-source macOS notch utility that turns that black
+rectangle at the top of your screen into command central. It's a lean, mean,
+zero-cost alternative to MacNotch's paid Media and AI Coding modules — same
+superpowers, none of the paywall.
 
-- **Media** — system-wide Now Playing controls for real media sessions
-- **AI Coding** — a Devin-backed session panel for creating and managing sessions
+Two modules. Zero clutter. All killer, no filler:
 
-UnderHang is an agent app (`LSUIElement=YES`), so it lives in the notch/menu bar
-area and does not show a Dock icon.
+- **🎧 Media** — system-wide Now Playing controls for real media sessions. Play,
+  pause, skip, and seek straight from the notch.
+- **🤖 AI Coding** — a Devin-backed session panel for spinning up and babysitting
+  your coding agents without ever leaving your desktop.
+
+UnderHang runs as a true agent app (`LSUIElement=YES`), so it quietly haunts the
+notch/menu bar area and never clutters your Dock. Out of sight, always on call.
 
 ## Requirements
 
@@ -19,13 +25,15 @@ area and does not show a Dock icon.
 
 ## Build and run from source
 
+Three commands and you're airborne:
+
 ```sh
 brew install xcodegen
 xcodegen generate
 open UnderHang.xcodeproj
 ```
 
-Or match CI from the command line:
+Prefer to match CI from the command line? Say no more:
 
 ```sh
 xcodebuild -project UnderHang.xcodeproj -scheme UnderHang -configuration Debug build CODE_SIGNING_ALLOWED=NO
@@ -33,7 +41,9 @@ xcodebuild -project UnderHang.xcodeproj -scheme UnderHang -configuration Debug b
 
 ## Download & Install
 
-Download the latest DMG from the GitHub Releases page, then drag `UnderHang.app` into Applications. The app is unsigned, so the first launch needs either right-click → **Open** once or:
+Grab the latest DMG from the GitHub Releases page, then drag `UnderHang.app`
+into Applications. The app is unsigned, so the first launch needs either a
+right-click → **Open**, or one quick incantation:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/UnderHang.app
@@ -43,20 +53,20 @@ xattr -dr com.apple.quarantine /Applications/UnderHang.app
 
 ### Devin AI Coding
 
-Enter your Devin API key and org ID in UnderHang Settings. They are stored in
-the macOS Keychain and only leave your machine when the app talks to Devin over
-HTTPS.
+Drop your Devin API key and org ID into UnderHang Settings. They're locked away
+in the macOS Keychain and only ever leave your machine when the app talks to
+Devin over HTTPS. Your secrets stay secret.
 
 ### Media permissions
 
-UnderHang uses the system Now Playing APIs to read and control real media
-sessions. macOS may ask for Accessibility so the notch overlay can track global
-mouse and click interactions reliably.
+UnderHang taps the system Now Playing APIs to read and control real media
+sessions. macOS may ask for Accessibility so the notch overlay can reliably
+track global mouse and click interactions.
 
 ### macOS 15.4+ MediaRemote helper
 
-macOS 15.4 tightened access to the private MediaRemote path used by the Media
-module. Before building from source, install CMake and vendor the helper
+macOS 15.4 tightened access to the private MediaRemote path the Media module
+relies on. Before building from source, install CMake and vendor the helper
 framework locally:
 
 ```sh
@@ -65,24 +75,27 @@ brew install cmake
 xcodegen generate
 ```
 
-This installs `vendor/MediaRemoteAdapter.framework`, which is embedded into
-`Contents/Frameworks` at build time. The Perl entrypoint stays in
+This installs `vendor/MediaRemoteAdapter.framework`, which gets embedded into
+`Contents/Frameworks` at build time. The Perl entrypoint lives in
 `Resources/mediaremote-adapter/`. See `Resources/mediaremote-adapter/README.md`
 for the helper details.
 
 ## Packaging
 
-Tagged releases are published as a drag-to-install DMG, with a zip alongside it for convenience. Unsigned builds can still trigger Gatekeeper on first launch, so use either:
+Tagged releases ship as a drag-to-install DMG, with a zip alongside it for
+convenience. Unsigned builds can still spook Gatekeeper on first launch, so use
+either:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/UnderHang.app
 ```
 
-or right-click the app in Finder and choose **Open** once. Signing and notarization would slot in later in the release workflow.
+or right-click the app in Finder and choose **Open** once. Signing and
+notarization will slot into the release workflow down the road.
 
 ## Status
 
-Implemented in this repo:
+Already shipping in this repo:
 
 - notch shell and module switcher
 - real Media/Now Playing module
@@ -101,4 +114,4 @@ See `docs/QA.md` for the full checklist.
 
 ## License
 
-MIT — see `LICENSE`.
+MIT — see `LICENSE`. Free as in freedom, free as in beer. 🍺
