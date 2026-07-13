@@ -192,6 +192,20 @@ final class DevinSessionStore: ObservableObject {
         await sendApproval(session: session, message: "Deny", optimisticStatus: .suspended(reason: nil))
     }
 
+    func archive(session: DevinSessionRecord) async {
+        let originalSessions = sessions
+        sessions.removeAll { $0.sessionID == session.sessionID }
+
+        do {
+            let resolvedOrgID = try await client.resolveOrgID()
+            try await client.archiveSession(orgID: resolvedOrgID, sessionID: session.sessionID)
+            await refresh()
+        } catch {
+            sessions = originalSessions
+            statusMessage = error.localizedDescription
+        }
+    }
+
     func filterButtonTitle() -> String {
         "Filter by status/repo ▾"
     }

@@ -164,6 +164,13 @@ struct DevinAPIClient {
         )
     }
 
+    func archiveSession(orgID: String, sessionID: String) async throws {
+        try await requestWithoutResponse(
+            method: "POST",
+            path: "/v3/organizations/\(orgID)/sessions/\(sessionID)/archive"
+        )
+    }
+
     func listRepositories(orgID: String) async throws -> [DevinRepositoryRecord] {
         let queryItems = [
             URLQueryItem(name: "first", value: "100"),
@@ -252,6 +259,31 @@ struct DevinAPIClient {
             return try decoder.decode(Response.self, from: data)
         } catch {
             throw APIError.decoding
+        }
+    }
+
+    private func requestWithoutResponse(
+        method: String,
+        path: String,
+        queryItems: [URLQueryItem] = []
+    ) async throws {
+        let apiKey = KeychainStore.loadValue(for: KeychainAccount.apiKey)
+        guard !apiKey.isEmpty else {
+            throw APIError.missingCredentials
+        }
+
+        let url = try makeURL(path: path, queryItems: queryItems)
+        var request = URLRequest(url: url)
+        request.httpMethod = method
+        request.setValue("application/json", forHTTPHeaderField: "Accept")
+        request.setValue("Bearer \(apiKey)", forHTTPHeaderField: "Authorization")
+
+        let (data, response) = try await session.data(for: request)
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw APIError.invalidResponse
+        }
+        guard (200...299).contains(httpResponse.statusCode) else {
+            throw APIError.http(statusCode: httpResponse.statusCode, message: Self.bodyString(from: data))
         }
     }
 

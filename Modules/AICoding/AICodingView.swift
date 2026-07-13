@@ -1,4 +1,5 @@
 import AppKit
+import Foundation
 import SwiftUI
 
 struct AICodingView: View {
@@ -312,45 +313,42 @@ private struct SessionRowView: View {
     var body: some View {
         let displayStatus = store.displayStatus(for: session)
         HStack(alignment: .top, spacing: 10) {
-            avatar(for: displayStatus)
+            HStack(alignment: .top, spacing: 10) {
+                avatar(for: displayStatus)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(session.title ?? "Untitled session")
-                    .font(Typography.sessionTitle)
-                    .foregroundStyle(.textPrimary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(session.title ?? "Untitled session")
+                        .font(Typography.sessionTitle)
+                        .foregroundStyle(.textPrimary)
+                        .lineLimit(1)
 
-                HStack(spacing: 6) {
-                    statusBadge(displayStatus)
-                    if let repo = session.repos.first {
-                        repoChip(repo)
-                    }
-                    if !session.tags.isEmpty {
-                        Text(session.tags.prefix(3).joined(separator: " · "))
-                            .font(Typography.snippet)
-                            .foregroundStyle(.textTertiary)
-                            .lineLimit(1)
+                    HStack(spacing: 6) {
+                        statusBadge(displayStatus)
+                        if let repo = session.repos.first {
+                            repoChip(repo)
+                        }
+                        if !session.tags.isEmpty {
+                            Text(session.tags.prefix(3).joined(separator: " · "))
+                                .font(Typography.snippet)
+                                .foregroundStyle(.textTertiary)
+                                .lineLimit(1)
+                        }
                     }
                 }
             }
-
-            Spacer(minLength: 0)
-
-            VStack(alignment: .trailing, spacing: 6) {
-                HStack(spacing: 8) {
-                    if let updatedText {
-                        Text(updatedText)
-                            .font(Typography.snippet)
-                            .foregroundStyle(.textTertiary)
-                    }
-                    pullRequestBadge
-                    openSessionButton
-                }
-
-                if displayStatus.bucket == .waitingForApproval {
-                    approvalButtons
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: openSession)
+            .onHover { isHovering in
+                guard sessionURL != nil else { return }
+                if isHovering {
+                    NSCursor.pointingHand.set()
+                } else {
+                    NSCursor.arrow.set()
                 }
             }
+
+            trailingActions(displayStatus: displayStatus)
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 10)
@@ -404,39 +402,69 @@ private struct SessionRowView: View {
     }
 
     @ViewBuilder
-    private var pullRequestBadge: some View {
-        if !session.pullRequests.isEmpty {
-            Label("\(session.pullRequests.count)", systemImage: "arrow.triangle.pull")
-                .font(Typography.status)
-                .foregroundStyle(.textSecondary)
-                .padding(.horizontal, 6)
-                .padding(.vertical, 3)
-                .background(Color.notchBlack.opacity(0.35))
-                .clipShape(Capsule(style: .continuous))
-                .help("\(session.pullRequests.count) pull request\(session.pullRequests.count == 1 ? "" : "s")")
+    private func trailingActions(displayStatus: DevinDisplayStatus) -> some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            HStack(spacing: 8) {
+                if let updatedText {
+                    Text(updatedText)
+                        .font(Typography.snippet)
+                        .foregroundStyle(.textTertiary)
+                }
+                pullRequestBadge
+                optionsMenu
+            }
+
+            if displayStatus.bucket == .waitingForApproval {
+                approvalButtons
+            }
         }
     }
 
-    @ViewBuilder
-    private var openSessionButton: some View {
-        if let sessionURL {
-            Button {
-                NSWorkspace.shared.open(sessionURL)
-            } label: {
-                Image(systemName: "arrow.up.right")
-                    .font(.system(size: 11, weight: .semibold))
-                    .frame(width: 22, height: 22)
+    private var optionsMenu: some View {
+        Menu {
+            if sessionURL != nil {
+                Button("Open in Devin", action: openSession)
+                Button("Copy link", action: copySessionLink)
+                Divider()
             }
-            .buttonStyle(.plain)
-            .foregroundStyle(.textSecondary)
-            .contentShape(Circle())
-            .help("Open in Devin")
+
+            Button("Archive", role: .destructive) {
+                Task { await store.archive(session: session) }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 22, height: 22)
         }
+        .menuStyle(.borderlessButton)
+        .foregroundStyle(.textSecondary)
+        .help("Session actions")
+    }
+
+    private func openSession() {
+        guard let sessionURL else { return }
+        NSWorkspace.shared.open(sessionURL)
+    }
+
+    private func copySessionLink() {
+        guard let sessionURL else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(sessionURL.absoluteString, forType: .string)
     }
 
     private var sessionURL: URL? {
         guard let urlString = session.url else { return nil }
         return URL(string: urlString)
+    }
+
+    private var pullRequestBadge: some View {
+        Group {
+            if !session.pullRequests.isEmpty {
+                Label("\(session.pullRequests.count)", systemImage: "arrow.triangle.pull")
+                    .font(Typography.status)
+                    .foregroundStyle(.textSecondary)
+            }
+        }
     }
 
     private var updatedText: String? {
