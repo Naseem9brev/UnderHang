@@ -61,6 +61,45 @@ struct DevinAPIClient {
         return discoveredOrgID
     }
 
+    func listOrgUsers(orgID: String) async throws -> [DevinOrgUserRecord] {
+        let queryItems = [
+            URLQueryItem(name: "first", value: "100")
+        ]
+        let response: DevinOrgUserListResponse = try await request(
+            method: "GET",
+            path: "/v3beta1/organizations/\(orgID)/members/users",
+            queryItems: queryItems,
+            as: DevinOrgUserListResponse.self
+        )
+        return response.items
+    }
+
+    func resolveCreateAsUserID(
+        orgID: String,
+        users: [DevinOrgUserRecord]? = nil
+    ) async throws -> String? {
+        let storedUserID = UserDefaults.standard.string(forKey: AppPreferenceKeys.devinCreateAsUserID)?
+            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !storedUserID.isEmpty {
+            return storedUserID
+        }
+
+        let orgUsers: [DevinOrgUserRecord]
+        if let users {
+            orgUsers = users
+        } else {
+            orgUsers = try await listOrgUsers(orgID: orgID)
+        }
+
+        guard orgUsers.count == 1,
+              let userID = orgUsers.first?.userID,
+              !userID.isEmpty else {
+            return nil
+        }
+        UserDefaults.standard.set(userID, forKey: AppPreferenceKeys.devinCreateAsUserID)
+        return userID
+    }
+
     func createSession(orgID: String, request payload: DevinSessionCreateRequest) async throws -> DevinSessionRecord {
         try await request(
             method: "POST",
@@ -250,17 +289,98 @@ struct DevinSelfResponse: Decodable {
     }
 }
 
+struct DevinOrgUserListResponse: Decodable {
+    let items: [DevinOrgUserRecord]
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: DynamicCodingKey.self)
+        items = Self.decodeArray(container)
+    }
+
+    private static func decodeArray(
+        _ container: KeyedDecodingContainer<DynamicCodingKey>
+    ) -> [DevinOrgUserRecord] {
+        for key in ["items", "data", "results", "users"] {
+            guard let codingKey = DynamicCodingKey(stringValue: key), container.contains(codingKey) else {
+                continue
+            }
+            if let values = try? container.decode([DevinOrgUserRecord].self, forKey: codingKey) {
+                return values
+            }
+        }
+        return []
+    }
+}
+
+struct DevinOrgUserRecord: Decodable, Hashable, Identifiable {
+    let userID: String
+    let name: String?
+    let email: String?
+
+    var id: String { userID }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: DynamicCodingKey.self)
+        userID = Self.decodeString(container, keys: ["user_id", "userID", "id"]) ?? ""
+        name = Self.decodeString(container, keys: ["name", "display_name", "displayName"])
+        email = Self.decodeString(container, keys: ["email", "email_address", "emailAddress"])
+    }
+
+    var displayName: String {
+        if let name, !name.isEmpty {
+            return name
+        }
+        if let email, !email.isEmpty {
+            return email
+        }
+        return userID
+    }
+
+    var pickerLabel: String {
+        if let email, !email.isEmpty, email != name {
+            return "\(displayName) — \(email)"
+        }
+        return displayName
+    }
+
+    private static func decodeString(
+        _ container: KeyedDecodingContainer<DynamicCodingKey>,
+        keys: [String]
+    ) -> String? {
+        for key in keys {
+            guard let codingKey = DynamicCodingKey(stringValue: key), container.contains(codingKey) else {
+                continue
+            }
+            if let value = try? container.decodeIfPresent(String.self, forKey: codingKey), !value.isEmpty {
+                return value
+            }
+        }
+        return nil
+    }
+}
+
 struct DevinSessionCreateRequest: Encodable {
     let prompt: String
     let title: String?
     let tags: [String]
     let repos: [String]
+    let createAsUserID: String?
 
     enum CodingKeys: String, CodingKey {
         case prompt
         case title
         case tags
         case repos
+        case createAsUserID = "create_as_user_id"
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(prompt, forKey: .prompt)
+        try container.encodeIfPresent(title, forKey: .title)
+        try container.encode(tags, forKey: .tags)
+        try container.encode(repos, forKey: .repos)
+        try container.encodeIfPresent(createAsUserID, forKey: .createAsUserID)
     }
 }
 

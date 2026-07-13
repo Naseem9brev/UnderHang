@@ -6,6 +6,7 @@ enum AppPreferenceKeys {
     static let hoverRevealTransportEnabled = "underhang.hoverRevealTransport.enabled"
     static let visualizerStyle = "underhang.visualizerStyle"
     static let launchAtLogin = "underhang.launchAtLogin"
+    static let devinCreateAsUserID = "underhang.devin.createAsUserID"
 }
 
 enum VisualizerStyle: String, CaseIterable, Identifiable {
