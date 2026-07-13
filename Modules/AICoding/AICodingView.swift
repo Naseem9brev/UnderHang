@@ -1,3 +1,5 @@
+import AppKit
+import Foundation
 import SwiftUI
 
 struct AICodingView: View {
@@ -300,33 +302,42 @@ private struct SessionRowView: View {
     var body: some View {
         let displayStatus = store.displayStatus(for: session)
         HStack(alignment: .top, spacing: 10) {
-            avatar(for: displayStatus)
+            HStack(alignment: .top, spacing: 10) {
+                avatar(for: displayStatus)
 
-            VStack(alignment: .leading, spacing: 4) {
-                Text(session.title ?? "Untitled session")
-                    .font(Typography.sessionTitle)
-                    .foregroundStyle(.textPrimary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(session.title ?? "Untitled session")
+                        .font(Typography.sessionTitle)
+                        .foregroundStyle(.textPrimary)
+                        .lineLimit(1)
 
-                HStack(spacing: 6) {
-                    statusBadge(displayStatus)
-                    if let repo = session.repos.first {
-                        repoChip(repo)
-                    }
-                    if !session.tags.isEmpty {
-                        Text(session.tags.prefix(3).joined(separator: " · "))
-                            .font(Typography.snippet)
-                            .foregroundStyle(.textTertiary)
-                            .lineLimit(1)
+                    HStack(spacing: 6) {
+                        statusBadge(displayStatus)
+                        if let repo = session.repos.first {
+                            repoChip(repo)
+                        }
+                        if !session.tags.isEmpty {
+                            Text(session.tags.prefix(3).joined(separator: " · "))
+                                .font(Typography.snippet)
+                                .foregroundStyle(.textTertiary)
+                                .lineLimit(1)
+                        }
                     }
                 }
             }
-
-            Spacer(minLength: 0)
-
-            if displayStatus.bucket == .waitingForApproval {
-                approvalButtons
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture(perform: openSession)
+            .onHover { isHovering in
+                guard sessionURL != nil else { return }
+                if isHovering {
+                    NSCursor.pointingHand.set()
+                } else {
+                    NSCursor.arrow.set()
+                }
             }
+
+            trailingActions(displayStatus: displayStatus)
         }
         .padding(.vertical, 8)
         .padding(.horizontal, 10)
@@ -378,6 +389,85 @@ private struct SessionRowView: View {
             .buttonStyle(.borderedProminent)
         }
     }
+
+    @ViewBuilder
+    private func trailingActions(displayStatus: DevinDisplayStatus) -> some View {
+        VStack(alignment: .trailing, spacing: 6) {
+            HStack(spacing: 8) {
+                if let updatedText {
+                    Text(updatedText)
+                        .font(Typography.snippet)
+                        .foregroundStyle(.textTertiary)
+                }
+                pullRequestBadge
+                optionsMenu
+            }
+
+            if displayStatus.bucket == .waitingForApproval {
+                approvalButtons
+            }
+        }
+    }
+
+    private var optionsMenu: some View {
+        Menu {
+            if sessionURL != nil {
+                Button("Open in Devin", action: openSession)
+                Button("Copy link", action: copySessionLink)
+                Divider()
+            }
+
+            Button("Archive", role: .destructive) {
+                Task { await store.archive(session: session) }
+            }
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 12, weight: .semibold))
+                .frame(width: 22, height: 22)
+        }
+        .menuStyle(.borderlessButton)
+        .foregroundStyle(.textSecondary)
+        .help("Session actions")
+    }
+
+    private func openSession() {
+        guard let sessionURL else { return }
+        NSWorkspace.shared.open(sessionURL)
+    }
+
+    private func copySessionLink() {
+        guard let sessionURL else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(sessionURL.absoluteString, forType: .string)
+    }
+
+    private var sessionURL: URL? {
+        guard let urlString = session.url else { return nil }
+        return URL(string: urlString)
+    }
+
+    private var pullRequestBadge: some View {
+        Group {
+            if !session.pullRequests.isEmpty {
+                Label("\(session.pullRequests.count)", systemImage: "arrow.triangle.pull")
+                    .font(Typography.status)
+                    .foregroundStyle(.textSecondary)
+            }
+        }
+    }
+
+    private var updatedText: String? {
+        guard let updatedAt = session.updatedAt else { return nil }
+        let date = Date(timeIntervalSince1970: TimeInterval(updatedAt))
+        return Self.relativeDateFormatter.localizedString(for: date, relativeTo: Date())
+    }
+
+    private static let relativeDateFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        formatter.unitsStyle = .abbreviated
+        return formatter
+    }()
 }
 
 struct AICodingCollapsedView: View {
