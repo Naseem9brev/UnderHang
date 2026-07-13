@@ -3,25 +3,137 @@ import Security
 
 enum KeychainStore {
     private static let service = "ai.underhang.UnderHang"
+    private static let appSupportFolder = "UnderHang"
+    private static let credentialsFilename = "credentials.json"
+    private static let directoryPermissions = NSNumber(value: 0o700)
+    private static let filePermissions = NSNumber(value: 0o600)
 
     private static let cacheLock = NSLock()
     private static var cache: [String: String] = [:]
+    private static var cacheLoaded = false
 
     static func loadValue(for account: String) -> String {
         cacheLock.lock()
-        if let cached = cache[account] {
-            cacheLock.unlock()
-            return cached
-        }
-        cacheLock.unlock()
+        defer { cacheLock.unlock() }
 
-        let value = readKeychain(for: account)
+        loadCacheIfNeeded()
+        return cache[account] ?? ""
+    }
 
+    static func saveValue(_ value: String, for account: String) {
         cacheLock.lock()
-        cache[account] = value
-        cacheLock.unlock()
+        defer { cacheLock.unlock() }
 
-        return value
+        loadCacheIfNeeded()
+        cache[account] = value
+        writeCache()
+    }
+
+    static func deleteValue(for account: String) {
+        cacheLock.lock()
+        defer { cacheLock.unlock() }
+
+        loadCacheIfNeeded()
+        cache.removeValue(forKey: account)
+        writeCache()
+    }
+
+    static func hasValue(for account: String) -> Bool {
+        !loadValue(for: account).isEmpty
+    }
+
+    static var hasDevinCredentials: Bool {
+        hasValue(for: KeychainAccount.apiKey) && hasValue(for: KeychainAccount.orgID)
+    }
+
+    static var hasDevinAPIKey: Bool {
+        hasValue(for: KeychainAccount.apiKey)
+    }
+
+    private static func loadCacheIfNeeded() {
+        guard !cacheLoaded else { return }
+
+        let fileManager = FileManager.default
+        let fileURL = credentialsFileURL()
+        if let fileURL, fileManager.fileExists(atPath: fileURL.path) {
+            cache = readFile(at: fileURL)
+            try? fileManager.setAttributes(
+                [.posixPermissions: filePermissions],
+                ofItemAtPath: fileURL.path
+            )
+        } else {
+            cache = migratedKeychainValues()
+            if fileURL != nil {
+                writeCache()
+            }
+        }
+
+        cacheLoaded = true
+    }
+
+    private static func credentialsFileURL() -> URL? {
+        let fileManager = FileManager.default
+        guard let applicationSupportURL = try? fileManager.url(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask,
+            appropriateFor: nil,
+            create: true
+        ) else {
+            return nil
+        }
+
+        let directoryURL = applicationSupportURL.appendingPathComponent(
+            appSupportFolder,
+            isDirectory: true
+        )
+        do {
+            try fileManager.createDirectory(
+                at: directoryURL,
+                withIntermediateDirectories: true
+            )
+            try fileManager.setAttributes(
+                [.posixPermissions: directoryPermissions],
+                ofItemAtPath: directoryURL.path
+            )
+        } catch {
+            return nil
+        }
+
+        return directoryURL.appendingPathComponent(credentialsFilename)
+    }
+
+    private static func readFile(at url: URL) -> [String: String] {
+        guard let data = try? Data(contentsOf: url),
+              let values = try? JSONDecoder().decode([String: String].self, from: data) else {
+            return [:]
+        }
+        return values
+    }
+
+    private static func writeCache() {
+        guard let fileURL = credentialsFileURL() else { return }
+
+        do {
+            let data = try JSONEncoder().encode(cache)
+            try data.write(to: fileURL, options: .atomic)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: filePermissions],
+                ofItemAtPath: fileURL.path
+            )
+        } catch {
+            // Keep the in-memory value available even if persistence fails.
+        }
+    }
+
+    private static func migratedKeychainValues() -> [String: String] {
+        var values: [String: String] = [:]
+        for account in [KeychainAccount.apiKey, KeychainAccount.orgID] {
+            let value = readKeychain(for: account)
+            if !value.isEmpty {
+                values[account] = value
+            }
+        }
+        return values
     }
 
     private static func readKeychain(for account: String) -> String {
@@ -41,55 +153,6 @@ enum KeychainStore {
             return ""
         }
         return string
-    }
-
-    static func saveValue(_ value: String, for account: String) {
-        let data = Data(value.utf8)
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-
-        let attributes: [String: Any] = [
-            kSecValueData as String: data
-        ]
-
-        let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if updateStatus != errSecSuccess {
-            var addQuery = query
-            addQuery[kSecValueData as String] = data
-            _ = SecItemAdd(addQuery as CFDictionary, nil)
-        }
-
-        cacheLock.lock()
-        cache[account] = value
-        cacheLock.unlock()
-    }
-
-    static func deleteValue(for account: String) {
-        let query: [String: Any] = [
-            kSecClass as String: kSecClassGenericPassword,
-            kSecAttrService as String: service,
-            kSecAttrAccount as String: account
-        ]
-        SecItemDelete(query as CFDictionary)
-
-        cacheLock.lock()
-        cache[account] = ""
-        cacheLock.unlock()
-    }
-
-    static func hasValue(for account: String) -> Bool {
-        !loadValue(for: account).isEmpty
-    }
-
-    static var hasDevinCredentials: Bool {
-        hasValue(for: KeychainAccount.apiKey) && hasValue(for: KeychainAccount.orgID)
-    }
-
-    static var hasDevinAPIKey: Bool {
-        hasValue(for: KeychainAccount.apiKey)
     }
 }
 
