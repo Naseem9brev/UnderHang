@@ -4,7 +4,27 @@ import Security
 enum KeychainStore {
     private static let service = "ai.underhang.UnderHang"
 
+    private static let cacheLock = NSLock()
+    private static var cache: [String: String] = [:]
+
     static func loadValue(for account: String) -> String {
+        cacheLock.lock()
+        if let cached = cache[account] {
+            cacheLock.unlock()
+            return cached
+        }
+        cacheLock.unlock()
+
+        let value = readKeychain(for: account)
+
+        cacheLock.lock()
+        cache[account] = value
+        cacheLock.unlock()
+
+        return value
+    }
+
+    private static func readKeychain(for account: String) -> String {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
@@ -36,13 +56,15 @@ enum KeychainStore {
         ]
 
         let updateStatus = SecItemUpdate(query as CFDictionary, attributes as CFDictionary)
-        if updateStatus == errSecSuccess {
-            return
+        if updateStatus != errSecSuccess {
+            var addQuery = query
+            addQuery[kSecValueData as String] = data
+            _ = SecItemAdd(addQuery as CFDictionary, nil)
         }
 
-        var addQuery = query
-        addQuery[kSecValueData as String] = data
-        _ = SecItemAdd(addQuery as CFDictionary, nil)
+        cacheLock.lock()
+        cache[account] = value
+        cacheLock.unlock()
     }
 
     static func deleteValue(for account: String) {
@@ -52,6 +74,10 @@ enum KeychainStore {
             kSecAttrAccount as String: account
         ]
         SecItemDelete(query as CFDictionary)
+
+        cacheLock.lock()
+        cache[account] = ""
+        cacheLock.unlock()
     }
 
     static func hasValue(for account: String) -> Bool {
