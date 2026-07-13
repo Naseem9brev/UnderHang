@@ -19,6 +19,6 @@ enum Metrics {
     static let collapsedSyntheticWidth: CGFloat = 210
     static let expandedPanelWidth: CGFloat = 380
     static let expandedPanelMinHeight: CGFloat = 160
-    static let settingsWindowWidth: CGFloat = 540
-    static let settingsWindowHeight: CGFloat = 420
+    static let settingsWindowWidth: CGFloat = 760
+    static let settingsWindowHeight: CGFloat = 520
 }

@@ -10,6 +10,7 @@ settings:
     GENERATE_INFOPLIST_FILE: NO
     INFOPLIST_FILE: Resources/Info.plist
     CODE_SIGN_ENTITLEMENTS: Resources/UnderHang.entitlements
+    ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
 targets:
   UnderHang:
     type: application
@@ -20,9 +21,10 @@ targets:
       - Modules
       - Settings
       - DesignSystem
+    resources:
+      - path: Resources/Assets.xcassets
       - path: Resources/mediaremote-adapter
         type: folder
-        buildPhase: resources
     dependencies:
       - framework: vendor/MediaRemoteAdapter.framework
         embed: true

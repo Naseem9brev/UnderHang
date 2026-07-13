@@ -31,6 +31,14 @@ Or match CI from the command line:
 xcodebuild -project UnderHang.xcodeproj -scheme UnderHang -configuration Debug build CODE_SIGNING_ALLOWED=NO
 ```
 
+## Download & Install
+
+Download the latest DMG from the GitHub Releases page, then drag `UnderHang.app` into Applications. The app is unsigned, so the first launch needs either right-click → **Open** once or:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/UnderHang.app
+```
+
 ## Setup
 
 ### Devin AI Coding
@@ -48,8 +56,8 @@ mouse and click interactions reliably.
 ### macOS 15.4+ MediaRemote helper
 
 macOS 15.4 tightened access to the private MediaRemote path used by the Media
-module. UnderHang vendors the Perl entrypoint and expects you to build and
-install the framework locally:
+module. Before building from source, install CMake and vendor the helper
+framework locally:
 
 ```sh
 brew install cmake
@@ -58,22 +66,19 @@ xcodegen generate
 ```
 
 This installs `vendor/MediaRemoteAdapter.framework`, which is embedded into
-`Contents/Frameworks` at build time. See
-`Resources/mediaremote-adapter/README.md` for the helper details.
+`Contents/Frameworks` at build time. The Perl entrypoint stays in
+`Resources/mediaremote-adapter/`. See `Resources/mediaremote-adapter/README.md`
+for the helper details.
 
 ## Packaging
 
-Unsigned release builds can be distributed as a zipped `.app` bundle.
-
-Gatekeeper may block the app on first launch. Use either:
+Tagged releases are published as a drag-to-install DMG, with a zip alongside it for convenience. Unsigned builds can still trigger Gatekeeper on first launch, so use either:
 
 ```sh
-xattr -dr com.apple.quarantine UnderHang.app
+xattr -dr com.apple.quarantine /Applications/UnderHang.app
 ```
 
-or right-click the app in Finder and choose **Open** once.
-
-Signing and notarization would slot in later in the release workflow.
+or right-click the app in Finder and choose **Open** once. Signing and notarization would slot in later in the release workflow.
 
 ## Status
 

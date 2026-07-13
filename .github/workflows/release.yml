@@ -23,10 +23,29 @@ jobs:
         run: xcodegen generate
       - name: Build unsigned app
         run: xcodebuild -project UnderHang.xcodeproj -scheme UnderHang -configuration Release -derivedDataPath build build CODE_SIGNING_ALLOWED=NO
-      - name: Zip app bundle
-        run: ditto -c -k --sequesterRsrc --keepParent build/Build/Products/Release/UnderHang.app UnderHang-macos.zip
+      - name: Package app bundle
+        run: |
+          set -euo pipefail
+          APP_PATH="build/Build/Products/Release/UnderHang.app"
+          STAGING_DIR="$RUNNER_TEMP/UnderHang-dmg"
+          DMG_PATH="UnderHang-macos.dmg"
+          rm -rf "$STAGING_DIR"
+          mkdir -p "$STAGING_DIR"
+          cp -R "$APP_PATH" "$STAGING_DIR/"
+          ln -s /Applications "$STAGING_DIR/Applications"
+          if ! command -v create-dmg >/dev/null 2>&1; then
+            brew install create-dmg || true
+          fi
+          if command -v create-dmg >/dev/null 2>&1; then
+            create-dmg --volname "UnderHang" --window-size 640 420 --icon-size 110 --app-drop-link 460 220 "$DMG_PATH" "$STAGING_DIR" || hdiutil create -volname "UnderHang" -srcfolder "$STAGING_DIR" -ov -format UDZO "$DMG_PATH"
+          else
+            hdiutil create -volname "UnderHang" -srcfolder "$STAGING_DIR" -ov -format UDZO "$DMG_PATH"
+          fi
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" UnderHang-macos.zip
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: UnderHang-macos.zip
+          files: |
+            UnderHang-macos.dmg
+            UnderHang-macos.zip
           generate_release_notes: true

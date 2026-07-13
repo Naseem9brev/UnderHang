@@ -1,5 +1,5 @@
-import SwiftUI
 import ServiceManagement
+import SwiftUI
 
 struct SettingsRootView: View {
     @EnvironmentObject private var appState: AppState
@@ -11,15 +11,33 @@ struct SettingsRootView: View {
 
     @State private var apiKey = ""
     @State private var orgID = ""
+    @State private var selectedSection: SettingsSection = .general
+    @State private var connectionState: DevinConnectionState = .idle
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                generalSection
-                devinSection
+        NavigationSplitView {
+            List(SettingsSection.allCases, selection: $selectedSection) { section in
+                Label(section.title, systemImage: section.symbol)
+                    .tag(section)
             }
-            .padding(20)
+            .listStyle(.sidebar)
+            .navigationTitle("Settings")
+        } detail: {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    SettingsSectionHeader(
+                        title: selectedSection.title,
+                        subtitle: selectedSection.subtitle
+                    )
+
+                    detailView
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(24)
+            }
+            .background(Color.panelBase)
         }
+        .frame(minWidth: 720, idealWidth: 760, maxWidth: .infinity, minHeight: 520, idealHeight: 560, maxHeight: .infinity)
         .onAppear(perform: loadStoredValues)
         .onChange(of: mediaEnabled) { _, _ in
             appState.normalizeSelectedModule(mediaEnabled: mediaEnabled, aiCodingEnabled: aiCodingEnabled)
@@ -28,75 +46,60 @@ struct SettingsRootView: View {
             appState.normalizeSelectedModule(mediaEnabled: mediaEnabled, aiCodingEnabled: aiCodingEnabled)
         }
         .onChange(of: apiKey) { _, newValue in
-            if newValue.isEmpty {
-                KeychainStore.deleteValue(for: KeychainAccount.apiKey)
-            } else {
-                KeychainStore.saveValue(newValue, for: KeychainAccount.apiKey)
-            }
+            persistDevinCredentials(apiKey: newValue, orgID: orgID)
         }
         .onChange(of: orgID) { _, newValue in
-            if newValue.isEmpty {
-                KeychainStore.deleteValue(for: KeychainAccount.orgID)
-            } else {
-                KeychainStore.saveValue(newValue, for: KeychainAccount.orgID)
-            }
+            persistDevinCredentials(apiKey: apiKey, orgID: newValue)
         }
     }
 
-    private var generalSection: some View {
-        GroupBox("General") {
-            VStack(alignment: .leading, spacing: 12) {
-                Toggle("Launch at login", isOn: Binding(
+    @ViewBuilder
+    private var detailView: some View {
+        switch selectedSection {
+        case .general:
+            SettingsGeneralSection(
+                launchAtLogin: Binding(
                     get: { launchAtLogin },
                     set: { newValue in
                         launchAtLogin = newValue
                         updateLaunchAtLogin(newValue)
                     }
-                ))
-
-                Toggle("Enable Media module", isOn: $mediaEnabled)
-                Toggle("Enable AI Coding module", isOn: $aiCodingEnabled)
-                Toggle("Hover-reveal transport controls", isOn: $hoverRevealTransportEnabled)
-
-                Picker("Visualizer style", selection: $visualizerStyle) {
-                    Text("Bars").tag(VisualizerStyle.bars.rawValue)
-                    Text("Spectrum").tag(VisualizerStyle.spectrum.rawValue)
-                }
-                .pickerStyle(.segmented)
-            }
-            .font(Typography.settingsBody)
-            .padding(.vertical, 4)
+                ),
+                mediaEnabled: $mediaEnabled,
+                aiCodingEnabled: $aiCodingEnabled
+            )
+        case .media:
+            SettingsMediaSection(
+                hoverRevealTransportEnabled: $hoverRevealTransportEnabled,
+                visualizerStyle: $visualizerStyle,
+                helperInstalled: mediaRemoteHelperInstalled
+            )
+        case .devin:
+            SettingsDevinSection(
+                apiKey: $apiKey,
+                orgID: $orgID,
+                connectionState: $connectionState,
+                testConnectionAction: testDevinConnection,
+                keychainStatusText: connectionKeychainHelpText,
+                apiKeyHelpURL: URL(string: "https://app.devin.ai/settings/api-keys")
+            )
+        case .about:
+            SettingsAboutSection()
         }
     }
 
-    private var devinSection: some View {
-        GroupBox("Devin") {
-            VStack(alignment: .leading, spacing: 12) {
-                SecureField("API key", text: Binding(
-                    get: { apiKey },
-                    set: { newValue in
-                        apiKey = newValue
-                    }
-                ))
-                .textFieldStyle(.roundedBorder)
-                .onSubmit {
-                    KeychainStore.saveValue(apiKey, for: KeychainAccount.apiKey)
-                }
-
-                TextField("Org ID", text: Binding(
-                    get: { orgID },
-                    set: { newValue in
-                        orgID = newValue
-                    }
-                ))
-                .textFieldStyle(.roundedBorder)
-                .onSubmit {
-                    KeychainStore.saveValue(orgID, for: KeychainAccount.orgID)
-                }
-            }
-            .font(Typography.settingsBody)
-            .padding(.vertical, 4)
+    private var mediaRemoteHelperInstalled: Bool {
+        guard let frameworkURL = Bundle.main.privateFrameworksURL?.appendingPathComponent("MediaRemoteAdapter.framework", isDirectory: true) else {
+            return false
         }
+        return FileManager.default.fileExists(atPath: frameworkURL.path)
+    }
+
+    private var connectionKeychainHelpText: String {
+        if apiKey.isEmpty || orgID.isEmpty {
+            return "Enter a Devin API key and org ID before testing the connection."
+        }
+        return "This saves both values to the macOS Keychain and then performs a real API request."
     }
 
     private func loadStoredValues() {
@@ -104,6 +107,20 @@ struct SettingsRootView: View {
         apiKey = KeychainStore.loadValue(for: KeychainAccount.apiKey)
         orgID = KeychainStore.loadValue(for: KeychainAccount.orgID)
         appState.normalizeSelectedModule(mediaEnabled: mediaEnabled, aiCodingEnabled: aiCodingEnabled)
+    }
+
+    private func persistDevinCredentials(apiKey: String, orgID: String) {
+        if apiKey.isEmpty {
+            KeychainStore.deleteValue(for: KeychainAccount.apiKey)
+        } else {
+            KeychainStore.saveValue(apiKey, for: KeychainAccount.apiKey)
+        }
+
+        if orgID.isEmpty {
+            KeychainStore.deleteValue(for: KeychainAccount.orgID)
+        } else {
+            KeychainStore.saveValue(orgID, for: KeychainAccount.orgID)
+        }
     }
 
     private func updateLaunchAtLogin(_ enabled: Bool) {
@@ -116,5 +133,104 @@ struct SettingsRootView: View {
         } catch {
             launchAtLogin = false
         }
+    }
+
+    private func testDevinConnection() {
+        persistDevinCredentials(apiKey: apiKey, orgID: orgID)
+        connectionState = .testing
+        let trimmedOrgID = orgID.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        Task {
+            do {
+                _ = try await DevinAPIClient.shared.listSessions(orgID: trimmedOrgID)
+                await MainActor.run {
+                    connectionState = .connected
+                }
+            } catch let error as DevinAPIClient.APIError {
+                await MainActor.run {
+                    connectionState = .failed(message: connectionErrorMessage(for: error))
+                }
+            } catch {
+                await MainActor.run {
+                    connectionState = .failed(message: "Connection test failed.")
+                }
+            }
+        }
+    }
+
+    private func connectionErrorMessage(for error: DevinAPIClient.APIError) -> String {
+        switch error {
+        case .missingCredentials:
+            return "Add your Devin API key and org ID first."
+        case let .http(statusCode, _):
+            if statusCode == 401 || statusCode == 403 {
+                return "Key or org ID rejected"
+            }
+            return "Request failed (\(statusCode))"
+        case .invalidResponse:
+            return "Invalid response from Devin"
+        case .decoding:
+            return "Unable to decode Devin response"
+        }
+    }
+}
+
+private enum SettingsSection: String, CaseIterable, Identifiable, Hashable {
+    case general
+    case media
+    case devin
+    case about
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .general:
+            return "General"
+        case .media:
+            return "Media"
+        case .devin:
+            return "Devin"
+        case .about:
+            return "About"
+        }
+    }
+
+    var subtitle: String {
+        switch self {
+        case .general:
+            return "Startup, module visibility, and shell behavior."
+        case .media:
+            return "Now Playing controls, visualizer, and adapter status."
+        case .devin:
+            return "API credentials and connection testing."
+        case .about:
+            return "Version, links, and helper attribution."
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .general:
+            return "gearshape"
+        case .media:
+            return "music.note"
+        case .devin:
+            return "sparkles"
+        case .about:
+            return "info.circle"
+        }
+    }
+}
+
+enum DevinConnectionState: Equatable {
+    case idle
+    case testing
+    case connected
+    case failed(message: String)
+
+    var isTesting: Bool {
+        if case .testing = self { return true }
+        return false
     }
 }

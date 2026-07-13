@@ -10,6 +10,8 @@
 	<string>ai.underhang.UnderHang</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
+	<key>CFBundleIconName</key>
+	<string>AppIcon</string>
 	<key>CFBundleName</key>
 	<string>UnderHang</string>
 	<key>CFBundlePackageType</key>
