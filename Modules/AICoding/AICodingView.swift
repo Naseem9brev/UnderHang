@@ -231,12 +231,23 @@ private struct ComposerView: View {
                 titleField
             }
 
-            TextEditor(text: $store.composer.prompt)
-                .font(Typography.settingsBody)
-                .frame(height: 72)
-                .padding(8)
-                .background(Color.surfaceElevated)
-                .clipShape(RoundedRectangle(cornerRadius: Metrics.rowCornerRadius, style: .continuous))
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $store.composer.prompt)
+                    .font(Typography.settingsBody)
+                    .padding(8)
+
+                if store.composer.prompt.isEmpty {
+                    Text("Describe a task for Devin…")
+                        .font(Typography.settingsBody)
+                        .foregroundStyle(.textTertiary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 14)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(height: 72)
+            .background(Color.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.rowCornerRadius, style: .continuous))
 
             HStack(spacing: 8) {
                 TextField("Tags (comma-separated)", text: $store.composer.tagsText)
