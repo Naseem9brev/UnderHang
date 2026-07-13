@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 struct AICodingView: View {
@@ -229,12 +230,23 @@ private struct ComposerView: View {
                 titleField
             }
 
-            TextEditor(text: $store.composer.prompt)
-                .font(Typography.settingsBody)
-                .frame(height: 72)
-                .padding(8)
-                .background(Color.surfaceElevated)
-                .clipShape(RoundedRectangle(cornerRadius: Metrics.rowCornerRadius, style: .continuous))
+            ZStack(alignment: .topLeading) {
+                TextEditor(text: $store.composer.prompt)
+                    .font(Typography.settingsBody)
+                    .padding(8)
+
+                if store.composer.prompt.isEmpty {
+                    Text("Describe a task for Devin…")
+                        .font(Typography.settingsBody)
+                        .foregroundStyle(.textTertiary)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 14)
+                        .allowsHitTesting(false)
+                }
+            }
+            .frame(height: 72)
+            .background(Color.surfaceElevated)
+            .clipShape(RoundedRectangle(cornerRadius: Metrics.rowCornerRadius, style: .continuous))
 
             HStack(spacing: 8) {
                 TextField("Tags (comma-separated)", text: $store.composer.tagsText)
@@ -324,8 +336,20 @@ private struct SessionRowView: View {
 
             Spacer(minLength: 0)
 
-            if displayStatus.bucket == .waitingForApproval {
-                approvalButtons
+            VStack(alignment: .trailing, spacing: 6) {
+                HStack(spacing: 8) {
+                    if let updatedText {
+                        Text(updatedText)
+                            .font(Typography.snippet)
+                            .foregroundStyle(.textTertiary)
+                    }
+                    pullRequestBadge
+                    openSessionButton
+                }
+
+                if displayStatus.bucket == .waitingForApproval {
+                    approvalButtons
+                }
             }
         }
         .padding(.vertical, 8)
@@ -378,6 +402,55 @@ private struct SessionRowView: View {
             .buttonStyle(.borderedProminent)
         }
     }
+
+    @ViewBuilder
+    private var pullRequestBadge: some View {
+        if !session.pullRequests.isEmpty {
+            Label("\(session.pullRequests.count)", systemImage: "arrow.triangle.pull")
+                .font(Typography.status)
+                .foregroundStyle(.textSecondary)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 3)
+                .background(Color.notchBlack.opacity(0.35))
+                .clipShape(Capsule(style: .continuous))
+                .help("\(session.pullRequests.count) pull request\(session.pullRequests.count == 1 ? "" : "s")")
+        }
+    }
+
+    @ViewBuilder
+    private var openSessionButton: some View {
+        if let sessionURL {
+            Button {
+                NSWorkspace.shared.open(sessionURL)
+            } label: {
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 11, weight: .semibold))
+                    .frame(width: 22, height: 22)
+            }
+            .buttonStyle(.plain)
+            .foregroundStyle(.textSecondary)
+            .contentShape(Circle())
+            .help("Open in Devin")
+        }
+    }
+
+    private var sessionURL: URL? {
+        guard let urlString = session.url else { return nil }
+        return URL(string: urlString)
+    }
+
+    private var updatedText: String? {
+        guard let updatedAt = session.updatedAt else { return nil }
+        let date = Date(timeIntervalSince1970: TimeInterval(updatedAt))
+        return Self.relativeDateFormatter.localizedString(for: date, relativeTo: Date())
+    }
+
+    private static let relativeDateFormatter: RelativeDateTimeFormatter = {
+        let formatter = RelativeDateTimeFormatter()
+        formatter.dateTimeStyle = .named
+        formatter.unitsStyle = .abbreviated
+        return formatter
+    }()
 }
 
 struct AICodingCollapsedView: View {
