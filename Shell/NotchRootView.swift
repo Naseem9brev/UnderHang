@@ -89,10 +89,11 @@ struct NotchRootView: View {
     }
 
     private func handleHover(_ hovering: Bool) {
+        appState.setPointerInsidePanel(hovering)
         if hovering {
             appState.cancelPendingCollapse()
             appState.expand()
-        } else {
+        } else if !appState.isInteractionHeld {
             appState.scheduleCollapse()
         }
     }

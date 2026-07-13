@@ -223,6 +223,10 @@ struct AICodingView: View {
 
 private struct ComposerView: View {
     @ObservedObject var store: DevinSessionStore
+    @EnvironmentObject private var appState: AppState
+    @FocusState private var focusedField: ComposerField?
+    @State private var isRepoDropdownOpen = false
+    @State private var interactionHoldActive = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -235,6 +239,7 @@ private struct ComposerView: View {
                 TextEditor(text: $store.composer.prompt)
                     .font(Typography.settingsBody)
                     .padding(8)
+                    .focused($focusedField, equals: .prompt)
 
                 if store.composer.prompt.isEmpty {
                     Text("Describe a task for Devin…")
@@ -252,6 +257,7 @@ private struct ComposerView: View {
             HStack(spacing: 8) {
                 TextField("Tags (comma-separated)", text: $store.composer.tagsText)
                     .textFieldStyle(.roundedBorder)
+                    .focused($focusedField, equals: .tags)
                 Spacer(minLength: 0)
                 Button {
                     Task { await store.create() }
@@ -272,6 +278,23 @@ private struct ComposerView: View {
         .padding(12)
         .background(Color.surfaceElevated.opacity(0.84))
         .clipShape(RoundedRectangle(cornerRadius: Metrics.panelCornerRadius, style: .continuous))
+        .onChange(of: focusedField) { _, newField in
+            if newField != .repo {
+                isRepoDropdownOpen = false
+            } else if !store.repositories.isEmpty {
+                isRepoDropdownOpen = true
+            }
+            updateInteractionHold()
+        }
+        .onChange(of: isRepoDropdownOpen) { _, _ in
+            updateInteractionHold()
+        }
+        .onDisappear {
+            if interactionHoldActive {
+                appState.endInteractionHold()
+                interactionHoldActive = false
+            }
+        }
     }
 
     @ViewBuilder
@@ -279,31 +302,139 @@ private struct ComposerView: View {
         if store.repositories.isEmpty {
             TextField("Repo path", text: $store.composer.repoInput)
                 .textFieldStyle(.roundedBorder)
+                .focused($focusedField, equals: .repo)
         } else {
-            HStack(spacing: 6) {
-                Menu {
-                    Button("Clear") { store.composer.repoInput = "" }
-                    Divider()
-                    ForEach(store.repositories) { repo in
-                        Button(repo.repositoryPath) {
-                            store.composer.repoInput = repo.repositoryPath
+            ZStack(alignment: .topLeading) {
+                ZStack(alignment: .trailing) {
+                    TextField("Repo path", text: $store.composer.repoInput)
+                        .textFieldStyle(.roundedBorder)
+                        .focused($focusedField, equals: .repo)
+                        .onTapGesture {
+                            isRepoDropdownOpen = true
+                        }
+                        .overlay(alignment: .trailing) {
+                            if !store.composer.repoInput.isEmpty {
+                                Button {
+                                    store.composer.repoInput = ""
+                                    focusedField = .repo
+                                    isRepoDropdownOpen = true
+                                } label: {
+                                    Image(systemName: "xmark.circle.fill")
+                                        .foregroundStyle(.textTertiary)
+                                }
+                                .buttonStyle(.plain)
+                                .padding(.trailing, 7)
+                                .help("Clear repository")
+                            }
+                        }
+                }
+
+                if isRepoDropdownOpen {
+                    repoDropdown
+                        .offset(y: 34)
+                        .zIndex(2)
+                }
+            }
+            .frame(maxWidth: .infinity)
+        }
+    }
+
+    private var repoDropdown: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack {
+                Text("Repositories")
+                    .font(Typography.status)
+                    .foregroundStyle(.textSecondary)
+                Spacer(minLength: 0)
+                if !store.composer.repoInput.isEmpty {
+                    Button("Clear") {
+                        store.composer.repoInput = ""
+                        focusedField = .repo
+                    }
+                    .font(Typography.snippet)
+                    .buttonStyle(.plain)
+                    .foregroundStyle(.textSecondary)
+                }
+            }
+            .padding(.horizontal, 6)
+            .padding(.vertical, 5)
+
+            Divider()
+
+            if filteredRepositories.isEmpty {
+                Text("No matching repositories")
+                    .font(Typography.snippet)
+                    .foregroundStyle(.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(8)
+            } else {
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 2) {
+                        ForEach(filteredRepositories) { repo in
+                            Button {
+                                store.composer.repoInput = repo.repositoryPath
+                                isRepoDropdownOpen = false
+                                focusedField = nil
+                            } label: {
+                                Text(repo.repositoryPath)
+                                    .font(Typography.snippet)
+                                    .foregroundStyle(.textPrimary)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.horizontal, 6)
+                                    .padding(.vertical, 5)
+                            }
+                            .buttonStyle(.plain)
                         }
                     }
-                } label: {
-                    Label("Repo", systemImage: "folder")
                 }
-                .menuStyle(.borderlessButton)
-
-                TextField("Repo path", text: $store.composer.repoInput)
-                    .textFieldStyle(.roundedBorder)
+                .frame(height: 108)
             }
+        }
+        .padding(6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surfaceElevated)
+        .clipShape(RoundedRectangle(cornerRadius: Metrics.rowCornerRadius, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: Metrics.rowCornerRadius, style: .continuous)
+                .stroke(Color.hairline.opacity(0.7), lineWidth: 1)
+        )
+    }
+
+    private var filteredRepositories: [DevinRepositoryRecord] {
+        let query = store.composer.repoInput.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else {
+            return store.repositories
+        }
+        return store.repositories.filter {
+            $0.repositoryPath.localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    private func updateInteractionHold() {
+        let shouldHold = focusedField != nil || isRepoDropdownOpen
+        guard shouldHold != interactionHoldActive else { return }
+
+        interactionHoldActive = shouldHold
+        if shouldHold {
+            appState.beginInteractionHold()
+        } else {
+            appState.endInteractionHold()
         }
     }
 
     private var titleField: some View {
         TextField("Title", text: $store.composer.title)
             .textFieldStyle(.roundedBorder)
+            .focused($focusedField, equals: .title)
     }
+}
+
+private enum ComposerField: Hashable {
+    case repo
+    case title
+    case prompt
+    case tags
 }
 
 private struct SessionRowView: View {
